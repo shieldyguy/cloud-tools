@@ -1,0 +1,18 @@
+title A serial EEPROM on I2C
+plan The address pins strapped to ground, the write-protect pin down, the two
+plan bus pull-ups to the rail and one decoupler across the supply.
+part U1 24LC02BT-I/SN
+part R1 0603WAF4701T5E 4.7kΩ
+part R2 0603WAF4701T5E 4.7kΩ
+part C1 0603B104K101NT 100nF
+net +3V3  U1.8 C1.1 R1.1 R2.1
+net GND   U1.1 U1.2 U1.3 U1.4 U1.7 C1.2
+net SDA   U1.5 R1.2
+net SCL   U1.6 R2.2
+power +3V3 GND
+bypass C1 U1.8
+near U1.5 R1.2          # SDA's pull-up at the pin
+near U1.6 R2.2          # SCL's pull-up at the pin
+block EEPROM U1 R1 R2 C1
+flag SDA inout
+flag SCL inout

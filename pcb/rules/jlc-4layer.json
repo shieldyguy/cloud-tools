@@ -1,0 +1,67 @@
+{
+ "name": "jlc-4layer",
+ "about": "JLCPCB 4-layer 1.6 mm, JLC04161H-7628 (outer 1 oz, inner 0.5 oz): 7 / 7 mil (0.1778 mm) default trace and space, 5 / 5 mil (0.127 mm) local pad-escape floor, and 0.6 / 0.3 mm (24 / 12 mil) via (JLC's smallest zero-surcharge universal via); silk is not checked. The stackup, from jlcpcb.com/impedance, is what pcb layers writes into the board.",
+ "rules": {
+  "min_clearance": 0.127,
+  "min_track_width": 0.127,
+  "min_connection": 0.127,
+  "min_via_diameter": 0.6,
+  "min_via_annular_width": 0.125,
+  "min_through_hole_diameter": 0.3,
+  "min_hole_clearance": 0.127,
+  "min_hole_to_hole": 0.25,
+  "min_copper_edge_clearance": 0.3,
+  "min_resolved_spokes": 1,
+  "min_silk_clearance": 0.0,
+  "solder_mask_to_copper_clearance": 0.0
+ },
+ "why": {
+  "min_clearance": "5 mil (0.127 mm) local pad-escape floor; Default class routes at 7 / 7 mil (0.1778 mm)",
+  "min_track_width": "5 mil (0.127 mm) local pad-escape floor for fine-pitch stubs; Default class routes at 7 mil (0.1778 mm)",
+  "min_via_diameter": "0.6 / 0.3 mm (24 / 12 mil) is JLC's smallest universal base-price via (0.15 mm annular ring, 5.3:1 aspect ratio, zero small-hole/plugged-via surcharge)",
+  "min_via_annular_width": "0.125 mm floor (0.6 / 0.3 gives 0.15 mm ring)",
+  "min_through_hole_diameter": "0.3 mm (12 mil) base-price drill; below 0.3 mm risks plugged-via / 4-wire surcharges, and below 0.2 mm is always extra",
+  "min_hole_clearance": "0.127 mm (5 mil), matching the clearance floor; USB-C NPTH pegs sit 0.17 mm from adjacent pads",
+  "min_copper_edge_clearance": "JLC asks 0.2 from a routed edge; 0.3 leaves room for the router's wander",
+  "min_resolved_spokes": "one thermal spoke joins a pad to the pour, as on 2 layers"
+ },
+ "rule_severities": {
+  "silk_overlap": "ignore",
+  "silk_over_copper": "ignore",
+  "silk_edge_clearance": "ignore",
+  "text_height": "ignore",
+  "text_thickness": "ignore",
+  "mirrored_text_on_front_layer": "ignore",
+  "nonmirrored_text_on_back_layer": "ignore"
+ },
+ "default_class": {
+  "clearance": 0.1778,
+  "track_width": 0.1778,
+  "via_diameter": 0.6,
+  "via_drill": 0.3,
+  "diff_pair_gap": 0.1778,
+  "diff_pair_width": 0.1778,
+  "diff_pair_via_gap": 0.1778
+ },
+ "solder_mask_min_width": 0.1,
+ "stackup": {
+  "name": "JLC04161H-7628",
+  "thickness": 1.6,
+  "source": "jlcpcb.com/impedance: 1 oz outer 0.035, 7628 prepreg 0.2104 at Er 4.4, 0.5 oz inner 0.0152, core 1.065 at Er 4.6; mask thickness and the 0.02 loss tangent are KiCad's defaults (JLC does not list them)",
+  "layers": [
+   {"name": "F.SilkS", "type": "Top Silk Screen"},
+   {"name": "F.Paste", "type": "Top Solder Paste"},
+   {"name": "F.Mask", "type": "Top Solder Mask", "thickness": 0.01},
+   {"name": "F.Cu", "type": "copper", "thickness": 0.035},
+   {"name": "dielectric 1", "type": "prepreg", "thickness": 0.2104, "material": "7628", "epsilon_r": 4.4, "loss_tangent": 0.02},
+   {"name": "In1.Cu", "type": "copper", "thickness": 0.0152},
+   {"name": "dielectric 2", "type": "core", "thickness": 1.065, "material": "FR4", "epsilon_r": 4.6, "loss_tangent": 0.02},
+   {"name": "In2.Cu", "type": "copper", "thickness": 0.0152},
+   {"name": "dielectric 3", "type": "prepreg", "thickness": 0.2104, "material": "7628", "epsilon_r": 4.4, "loss_tangent": 0.02},
+   {"name": "B.Cu", "type": "copper", "thickness": 0.035},
+   {"name": "B.Mask", "type": "Bottom Solder Mask", "thickness": 0.01},
+   {"name": "B.Paste", "type": "Bottom Solder Paste"},
+   {"name": "B.SilkS", "type": "Bottom Silk Screen"}
+  ]
+ }
+}

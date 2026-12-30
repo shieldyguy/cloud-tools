@@ -1,0 +1,24 @@
+title Pin exemplar: series then flag
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part lying along the pin's row, the flag past it. The anchor
+plan is the LP5907 because it is small; the part is a 1k
+plan in series with EN, the way an MCU pin drives it. The exemplar is a
+plan drawing, not a supply: the LDO's caps are on the ldo-lp5907-3v3 block.
+
+part U1 LP5907MFX-3.3/NOPB
+part R1 0603WAF1001T5E 1k
+
+net IN    U1.1
+net GND   U1.2
+net EN    U1.3 R1.1
+net EN_IN R1.2
+net OUT   U1.5
+
+power GND
+
+block SERIES U1 R1
+
+flag IN in
+flag OUT out
+flag EN_IN in "the MCU pin, through R1"

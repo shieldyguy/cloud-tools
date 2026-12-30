@@ -1,0 +1,98 @@
+{
+ "name": "jlc-2layer-2oz",
+ "about": "JLCPCB 2-layer 1.6 mm, 2 oz (70 um) outer copper, for boards that carry amps. JLC's 2 oz floors, from jlcpcb.com/capabilities/pcb-capabilities: track and space 0.16 mm (6.5 mil), PTH annular ring 0.254 mm, mask pad spacing 0.20. The default class keeps 0.2 / 0.2 and a 0.85 / 0.3 via (0.275 ring). First used on the OnBoard hub. The stackup is what `pcb layers BOARD 2 --stackup jlc-2layer-2oz` writes; `pcb heat` reads its 70 um.",
+ "rules": {
+  "min_clearance": 0.16,
+  "min_track_width": 0.16,
+  "min_connection": 0.16,
+  "min_via_diameter": 0.81,
+  "min_via_annular_width": 0.254,
+  "min_through_hole_diameter": 0.3,
+  "min_hole_clearance": 0.16,
+  "min_hole_to_hole": 0.25,
+  "min_copper_edge_clearance": 0.3,
+  "min_resolved_spokes": 1,
+  "min_silk_clearance": 0.0,
+  "solder_mask_to_copper_clearance": 0.0
+ },
+ "why": {
+  "min_clearance": "JLC's 2 oz floor, 6.5 mil",
+  "min_track_width": "JLC's 2 oz floor, 6.5 mil",
+  "min_hole_clearance": "the 2 oz floor from a hole wall",
+  "min_copper_edge_clearance": "JLC asks 0.2 from a routed edge; 0.3 leaves room for the router's wander",
+  "min_resolved_spokes": "one thermal spoke joins a pad to the pour; JLC does not care, and a 0.4 mm spoke carries what a ground pad on a cap needs",
+  "min_through_hole_diameter": "0.3 is JLC's everyday drill; smaller costs extra",
+  "min_via_diameter": "0.3 drill + 2 x 0.254 ring",
+  "min_via_annular_width": "JLC: 2 oz PTH annular ring 0.254 mm or above"
+ },
+ "rule_severities": {
+  "silk_overlap": "ignore",
+  "silk_over_copper": "ignore",
+  "silk_edge_clearance": "ignore",
+  "text_height": "ignore",
+  "text_thickness": "ignore",
+  "mirrored_text_on_front_layer": "ignore",
+  "nonmirrored_text_on_back_layer": "ignore"
+ },
+ "default_class": {
+  "clearance": 0.2,
+  "track_width": 0.2,
+  "via_diameter": 0.85,
+  "via_drill": 0.3,
+  "diff_pair_gap": 0.2,
+  "diff_pair_width": 0.2,
+  "diff_pair_via_gap": 0.2
+ },
+ "solder_mask_min_width": 0.1,
+ "stackup": {
+  "name": "JLC 2-layer 1.6 mm 2 oz",
+  "thickness": 1.6,
+  "source": "JLC 2-layer FR4 1.6 mm with 2 oz outer copper (0.07 mm); core = 1.6 less copper and mask; Er 4.5 and mask thickness are KiCad's defaults",
+  "layers": [
+   {
+    "name": "F.SilkS",
+    "type": "Top Silk Screen"
+   },
+   {
+    "name": "F.Paste",
+    "type": "Top Solder Paste"
+   },
+   {
+    "name": "F.Mask",
+    "type": "Top Solder Mask",
+    "thickness": 0.01
+   },
+   {
+    "name": "F.Cu",
+    "type": "copper",
+    "thickness": 0.07
+   },
+   {
+    "name": "dielectric 1",
+    "type": "core",
+    "thickness": 1.44,
+    "material": "FR4",
+    "epsilon_r": 4.5,
+    "loss_tangent": 0.02
+   },
+   {
+    "name": "B.Cu",
+    "type": "copper",
+    "thickness": 0.07
+   },
+   {
+    "name": "B.Mask",
+    "type": "Bottom Solder Mask",
+    "thickness": 0.01
+   },
+   {
+    "name": "B.Paste",
+    "type": "Bottom Solder Paste"
+   },
+   {
+    "name": "B.SilkS",
+    "type": "Bottom Silk Screen"
+   }
+  ]
+ }
+}

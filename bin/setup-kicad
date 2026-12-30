@@ -1,0 +1,97 @@
+#!/bin/bash
+# setup-kicad [--no-apt] [--no-source | --source] [--dest DIR] [--latest] [--json] [--link-prefix] — install the Braid build (the KiCad fork these tools use) for the tools: its own install.sh, run from a clone beside tools
+#
+# The KiCad repo installs itself (its install.sh; its CLAUDE.md says the rest). This finds a clone of
+# it (KICAD_REPO_DIR, ../kicad beside tools, ~/kicad, $HW/repos/kicad; else a small sparse clone at
+# ~/kicad, branch $KICAD_BRANCH or gs-patches) and runs
+#     install.sh --commit <kicad-build's sha> --dest DEST [your flags]
+# kicad-build names the commit of KiCad these tools were tested against: install.sh takes that
+# commit's release, or the newest one before it, and says which. --latest takes the clone's
+# checked-out commit instead.
+#
+# DEST (--dest DIR, else SETUP_KICAD_DEST, else vendor/kicad-install-linux) gets
+# kicad-gs/ (kicad-cli, kicad-python with kipy, env.sh) and the exports:
+# `. DEST/env.sh`. pcb and
+# sch look there first (pcb/pcb/kicad.py braid_trees). --no-source fails rather
+# than build KiCad from source (hours) when no release answers; --source forces the build; --no-apt
+# never installs the release manifest's apt packages; --json ends with one JSON line.
+#
+# A KiCad Braid running from DEST is never replaced: install.sh puts the new one beside it and says so.
+#
+# On Linux the release is built for the prefix /opt/kicad-gs and unpacked at DEST: kicad-cli runs from
+# anywhere (its wrapper sets the data and library paths), but KiCad looks for its 3D plugins, the STEP
+# and VRML readers a render draws the parts with, only under the prefix (/opt/kicad-gs/lib/kicad/plugins/3d).
+# After the install /opt/kicad-gs is linked to DEST/kicad-gs, as root or by passwordless sudo; a real
+# folder there is left alone and said. --link-prefix makes the link alone (cloud/bootstrap.sh's env step).
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+set -euo pipefail
+
+TOOLS=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+PIN=$TOOLS/kicad-build
+DEST=${SETUP_KICAD_DEST:-$TOOLS/vendor/kicad-install-linux}
+PASS=(); LATEST=0; LINK_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dest) DEST=$2; shift ;;
+    --latest) LATEST=1 ;;
+    --link-prefix) LINK_ONLY=1 ;;
+    --no-apt|--no-source|--source|--json|--quick) PASS+=("$1") ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "setup-kicad: unknown argument $1 (see --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+say() { echo "setup-kicad: $*"; }
+
+PREFIX=${KICAD_GS_PREFIX:-/opt/kicad-gs}        # the release's build prefix (the kicad repo's .github/linux/build.sh)
+link_prefix() {  # PREFIX -> DEST/kicad-gs, so KiCad finds its 3D plugins (Linux)
+  [ "$(uname -s)" = Linux ] || return 0
+  local tree=$DEST/kicad-gs sudo="" up
+  [ -x "$tree/kicad-cli" ] || { say "no kicad-cli in $tree: no prefix link"; return 0; }
+  [ -d "$tree/lib/kicad/plugins/3d" ] || { say "no 3D plugins in $tree/lib/kicad/plugins/3d: a render draws no parts"; return 0; }
+  [ "$(readlink -f "$PREFIX" 2>/dev/null)" = "$(readlink -f "$tree")" ] && { say "$PREFIX is $tree (KiCad's 3D plugins)"; return 0; }
+  if [ -e "$PREFIX" ] && [ ! -L "$PREFIX" ]; then
+    say "$PREFIX is a real folder, left alone: KiCad reads its 3D plugins from there, not from $tree"; return 0
+  fi
+  up=$(dirname "$PREFIX"); while [ ! -e "$up" ]; do up=$(dirname "$up"); done
+  if [ "$(id -u)" != 0 ] && [ ! -w "$up" ]; then
+    sudo -n true 2>/dev/null && sudo="sudo -n" ||
+      { say "not root and no passwordless sudo: no $PREFIX link, so a render draws no parts (sudo ln -sfn $tree $PREFIX)"; return 0; }
+  fi
+  if $sudo mkdir -p "$(dirname "$PREFIX")" && $sudo ln -sfn "$tree" "$PREFIX"; then say "$PREFIX -> $tree (KiCad's 3D plugins, for a render's parts)"
+  else say "could not link $PREFIX to $tree: a render draws no parts"; fi
+}
+[ "$LINK_ONLY" = 1 ] && { link_prefix; exit 0; }
+
+REPO=$(awk '$1=="repo"{print $2}' "$PIN")
+SHA=$(awk '$1=="sha"{print $2}' "$PIN")
+
+ours() { case "$(git -C "$1" remote get-url origin 2>/dev/null)" in *"$REPO"|*"$REPO.git"|*"$REPO/") return 0 ;; esac; return 1; }
+CLONE=""
+for d in "${KICAD_REPO_DIR:-}" "$(dirname "$TOOLS")/kicad" "$HOME/kicad" "${HW:-/opt/hw}/repos/kicad"; do
+  [ -n "$d" ] && [ -f "$d/install.sh" ] && ours "$d" && { CLONE=$(cd "$d" && pwd); break; }
+done
+if [ -z "$CLONE" ]; then
+  CLONE=${KICAD_REPO_DIR:-$HOME/kicad}
+  [ -e "$CLONE" ] && { say "$CLONE is there but is not a clone of $REPO with install.sh; set KICAD_REPO_DIR"; exit 1; }
+  branch=${KICAD_BRANCH:-gs-patches}
+  say "no clone of $REPO here; a sparse clone of $branch into $CLONE (install.sh, CLAUDE.md, .github, the qa boards it checks with)"
+  TOKEN=${GH_TOKEN:-${GITHUB_TOKEN:-}}
+  auth=(); [ -n "$TOKEN" ] && auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')")
+  GIT_TERMINAL_PROMPT=0 git ${auth[@]+"${auth[@]}"} clone -q --depth 1 --filter=blob:none --sparse --branch "$branch" "https://github.com/$REPO.git" "$CLONE.part" ||
+    { rm -rf "${CLONE:?}.part"; say "clone of $REPO failed (private: gh auth, GH_TOKEN, or attach it to the session)"; exit 1; }
+  git -C "$CLONE.part" sparse-checkout set .github qa/data/pcbnew/field_test qa/data/eeschema/netlists/test_hier_no_connect qa/tests/pcbnew
+  mv "$CLONE.part" "$CLONE"
+  say "cloned; \`git -C $CLONE sparse-checkout disable\` brings the whole source tree"
+fi
+
+args=(--dest "$DEST")
+[ "$LATEST" = 1 ] || { case "$SHA" in ''|PENDING) ;; *) args+=(--commit "$SHA") ;; esac; }
+say "$CLONE/install.sh ${args[*]} ${PASS[*]:-}"
+"$CLONE/install.sh" "${args[@]}" ${PASS[@]+"${PASS[@]}"}
+case " ${PASS[*]:-} " in *" --json "*) link_prefix >&2 ;; *) link_prefix ;; esac   # --json still ends with its JSON line
+case " ${PASS[*]:-} " in *" --json "*) ;; *)
+  say "next: . $DEST/env.sh   (or put that line in ~/.bashrc)" ;; esac

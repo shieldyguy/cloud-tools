@@ -1,0 +1,20 @@
+title An eight-pin MCU with its decoupler and reset
+plan The smallest MCU block: one bypass cap across the supply pins and a
+plan pull-up on reset, the rest of the pins leaving as flags.
+part U1 ATTINY85-20PU
+part C1 0603B104K101NT 100nF
+part R1 0603WAF1002T5E 10kΩ
+net +5V    U1.8 C1.1 R1.1
+net GND    U1.4 C1.2
+net RESET  U1.1 R1.2
+net PB0    U1.5
+net PB1    U1.6
+net PB2    U1.7
+power +5V GND
+bypass C1 U1.8
+near U1.1 R1.2          # the reset pull-up at RESET, the one pin that minds a long run
+block MCU U1 C1 R1
+flag RESET inout
+flag PB0 out
+flag PB1 out
+flag PB2 inout

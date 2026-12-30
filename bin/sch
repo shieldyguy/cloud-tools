@@ -1,0 +1,24 @@
+#!/bin/sh
+# sch VERB DESIGN ... — a schematic from a circuit file, and the circuit file back from the sheet
+#
+# `sch --help` is one line per verb, grouped (the design, draw, look and
+# sign, round trip); `sch VERB --help` is a verb's manual. Start a design with
+# `sch status DESIGN`: what kind it is, whether it is in shape (`sch adopt
+# DESIGN` when not), and the next command. Looks go through the sch MCP's
+# `sch review DESIGN --from FILE`, the only way a tile is signed.
+#
+# The program lives in a venv; which one depends on the machine. $TOOLS_VENV
+# wins, then this repo's own .venv.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+# the code that runs is this checkout's: the venv's sch is an editable install of ~/tools, so from a
+# worktree copy it ran main's placer under a branch's tests (fix 16's landing failed seven of its own, 11/23)
+[ -d "$here/sch/sch" ] && export PYTHONPATH="$here/sch${PYTHONPATH:+:$PYTHONPATH}"
+for venv in "$TOOLS_VENV" "$here/.venv"; do
+  [ -n "$venv" ] && [ -x "$venv/bin/sch" ] && exec "$venv/bin/sch" "$@"
+done
+echo "sch: no venv has it -- run ~/tools/bin/setup-python, or set $TOOLS_VENV" >&2
+exit 127

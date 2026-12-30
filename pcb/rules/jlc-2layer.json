@@ -1,0 +1,47 @@
+{
+ "name": "jlc-2layer",
+ "about": "JLCPCB 2-layer 1 oz at the house floors: trace and space 0.127 mm (5 mil), via 0.6 / 0.3 (23.6 / 11.8 mil), copper to edge 0.3; silk is not checked. The floors are the review's and Micro J's 2-layer ruling, as pcb/docs/routing.md gives them. Tracks are drawn at the Default class's 7 / 7 mil (0.1778) with the 0.6 / 0.3 house via; only the router narrows a net to the floors, and says so. JLC's own floors, from jlcpcb.com/capabilities/pcb-capabilities: trace and space 0.10 mm (4 mil), via hole 0.15 / diameter 0.25 at a price and 0.3 / 0.6 as the everyday via, copper to routed edge 0.2, pad to hole 0.1, pad hole to hole 0.45, via hole to hole 0.2, mask dam 0.10, NPTH 0.5 min.",
+ "rules": {
+  "min_clearance": 0.127,
+  "min_track_width": 0.127,
+  "min_connection": 0.127,
+  "min_via_diameter": 0.6,
+  "min_via_annular_width": 0.1,
+  "min_through_hole_diameter": 0.3,
+  "min_hole_clearance": 0.127,
+  "min_hole_to_hole": 0.25,
+  "min_copper_edge_clearance": 0.3,
+  "min_resolved_spokes": 1,
+  "min_silk_clearance": 0.0,
+  "solder_mask_to_copper_clearance": 0.0
+ },
+ "why": {
+  "min_clearance": "5 mil, 0.127, anywhere: routing.md's JLC standard floor and Micro J's 2-layer ruling; was 6 mil; JLC allows 4",
+  "min_track_width": "5 mil, the router's floor for a net that needs it (a 0.4 mm QFN escape); tracks are drawn at the Default class's 7.9 mil; was 7 mil; JLC allows 4",
+  "min_hole_clearance": "0.127, the clearance floor, from any hole's wall to copper; JLC asks 0.1 mm, and a USB-C footprint's own NPTH sits 0.17 from its pads",
+  "min_copper_edge_clearance": "JLC asks 0.2 from a routed edge; 0.3 leaves room for the router's wander",
+  "min_resolved_spokes": "one thermal spoke joins a pad to the pour; JLC does not care, and a 0.4 mm spoke carries what a ground pad on a cap needs",
+  "min_through_hole_diameter": "0.3 is JLC's everyday drill; smaller costs extra",
+  "min_via_diameter": "0.6 / 0.3 (23.6 / 11.8 mil), JLC's smallest via at the base price (routing.md), and the house default",
+  "default_class_via": "0.6 / 0.3 mm (24 / 12 mil): JLC's smallest base-price via on both 2- and 4-layer boards (zero small-hole or plugged-via surcharge; 0.15 mm annular ring, 5.3:1 drill aspect ratio)."
+ },
+ "rule_severities": {
+  "silk_overlap": "ignore",
+  "silk_over_copper": "ignore",
+  "silk_edge_clearance": "ignore",
+  "text_height": "ignore",
+  "text_thickness": "ignore",
+  "mirrored_text_on_front_layer": "ignore",
+  "nonmirrored_text_on_back_layer": "ignore"
+ },
+ "default_class": {
+  "clearance": 0.1778,
+  "track_width": 0.1778,
+  "via_diameter": 0.6,
+  "via_drill": 0.3,
+  "diff_pair_gap": 0.1778,
+  "diff_pair_width": 0.1778,
+  "diff_pair_via_gap": 0.1778
+ },
+ "solder_mask_min_width": 0.1
+}

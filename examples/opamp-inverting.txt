@@ -1,0 +1,23 @@
+title An inverting stage, gain of ten
+plan One half of a dual op amp as an inverting amplifier about a half-supply
+plan reference: the input resistor and the feedback resistor meet at the
+plan inverting input, and the other input rests on the reference.
+part U1A TLV9002IDDFR
+part U1C TLV9002IDDFR
+part R1 0603WAF1001T5E 1kΩ
+part R2 0603WAF1002T5E 10kΩ
+part C1 0603B104K101NT 100nF
+reference VREF down
+net IN    R1.1
+net SUM   R1.2 R2.1 U1A.2
+net OUT   R2.2 U1A.1
+net VREF  U1A.3
+net +5V   U1C.8 C1.1
+net GND   U1C.4 C1.2
+power +5V GND
+bypass C1 U1C.8
+near U1A.2 R1.2 R2.1    # the summing node: both resistor ends at the inverting input
+near U1A.1 R2.2         # the feedback resistor's far end back at the output
+block AMP U1A U1C R1 R2 C1
+flag IN in
+flag OUT out

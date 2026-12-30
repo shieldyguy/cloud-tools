@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+"""netlist-check <netlist> [mcu-part] — check every MCU net lands on a pin that can do the job
+
+Check that every net landing on an MCU pin can actually do its job.
+
+Reads a Protel-format netlist, finds the microcontroller, resolves each of its
+pins against the MCU pin database (pin names, signals, AF macros), and
+flags nets whose name implies a function the pin cannot perform -- an analog
+sense line on a pin with no ADC, a PWM output on a pin with no timer.
+
+The MCU is auto-detected from component part numbers when possible.
+"""
+
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+# One netlist parser and one pin-database reader, shared with netlist-resolve.
+# Two copies drift, and a netlist that parses two ways is a bug found twice.
+from netlist import parse_netlist, is_circuit, POWER         # noqa: E402
+from stm32db import (find_db, find_embassy, build_index,     # noqa: E402
+                     normalize, load_pin_sets, load_af)
+# What a net needs from its pin -- the circuit file's `needs` lines, a signal
+# in the net's name, or a guess from it -- shared with sch pins.
+from pinroles import expected_role, parse_needs, pin_can     # noqa: E402
+
+# ---------------------------------------------------------------- netlist
+
+def detect_mcu(components):
+    """Find a component whose part number looks like an STM32."""
+    for desig, part in sorted(components.items()):
+        if re.match(r"^STM32[A-Z0-9]", part.strip().upper()):
+            return desig, part.strip()
+    return None, None
+
+# ---------------------------------------------------------------- report
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if not args:
+        sys.exit(__doc__.strip().split("\n")[0])
+
+    netlist_path = args[0]
+    if not os.path.exists(netlist_path):
+        sys.exit("no such file: %s" % netlist_path)
+
+    components, nets = parse_netlist(netlist_path)
+    if not nets:
+        sys.exit("no nets found -- is this a Protel-format netlist?")
+
+    if len(args) > 1:
+        part = args[1]
+        desig, _ = detect_mcu(components)
+        if desig is None:
+            desig = next((d for d, p in components.items()
+                          if p.strip().upper() == part.strip().upper()), None)
+    else:
+        desig, part = detect_mcu(components)
+        if part is None:
+            print("no MCU found -- no component part number looked like STM32*")
+            print()
+            print("  give one explicitly:")
+            print("    netlist-check %s <part-number>" % netlist_path)
+            print()
+            print("  components in this netlist:")
+            seen = sorted({p for p in components.values() if p})
+            for p in seen[:12]:
+                print("    %s" % p)
+            if len(seen) > 12:
+                print("    ... and %d more" % (len(seen) - 12))
+            sys.exit(1)
+
+    db = find_db()
+    if db is None:
+        if find_embassy():
+            sys.exit("the vendor pin database is not here. An unpacked copy is\n"
+                     "present but not wired up yet -- see find_embassy().")
+        sys.exit("No STM32 pin database found.\n"
+                 "  Point $STM32_DB at one, or unpack a copy of the same data\n"
+                 "  into ~/tools/data/stm32-chips (or set $STM32_CHIPS).")
+
+    index = build_index(db)
+    key = normalize(part)
+    if key not in index:
+        near = sorted(k for k in index if k.startswith(key[:9]))[:8]
+        print("unknown part: %s (looked for %s)" % (part, key))
+        if near:
+            print("did you mean:")
+            for n in near:
+                print("    %s" % n)
+        sys.exit(1)
+
+    xml_path = index[key]
+    pin_sets, package = load_pin_sets(xml_path)
+    af = load_af(db, xml_path)
+    # a circuit file can say what a net needs (`needs TIM3_CH OUT1_EN`); that beats the name
+    text = open(netlist_path, encoding="utf-8", errors="replace").read()
+    needs = parse_needs(text) if is_circuit(text) else {}
+
+    # every net that touches the MCU
+    rows = []
+    power_pins = 0
+    for net_name, connections in nets.items():
+        for d, pin in connections:
+            if d != desig:
+                continue
+            if POWER.match(net_name.upper()):
+                power_pins += 1
+                continue
+            listed = pin_sets.get(pin, [("?", "", [])])
+            name = " / ".join(n for n, _, _ in listed)
+            role, sig_re, why = expected_role(net_name, needs)
+            ok = None
+            detail = ""
+            if role:
+                # a remappable position is any of its listings: pin 43 is PA11 (USB_DM) or PA9
+                for pin_name, kind, signals in listed:
+                    ok, signal = pin_can(sig_re, kind, signals)
+                    if ok:
+                        detail = signal
+                        macro = af.get((pin_name, signal))
+                        if macro:
+                            detail += "  " + macro
+                        break
+            rows.append((net_name, pin, name, role, ok, detail, why))
+
+    rows.sort(key=lambda r: (r[1] if isinstance(r[1], int) else 10**6, str(r[1])))
+    flagged = [r for r in rows if r[4] is False]
+    checked = [r for r in rows if r[4] is True]
+
+    print("MCU:  %s  %s  (%s)%s" %
+          (desig, part, package, "" if len(args) > 1 else "   [auto-detected]"))
+    print("db:   %s" % os.path.basename(xml_path))
+    print("nets: %d signal pins (%d power/ground pins skipped)"
+          % (len(rows), power_pins))
+    print()
+
+    if flagged:
+        print("FLAGGED  (the net needs a function the pin cannot perform)")
+        for net, pin, name, role, _, _, why in flagged:
+            print("  %-20s pin %-4d %-22s wants %-6s -- pin has none   [%s]"
+                  % (net, pin, name, role, why))
+        print()
+
+    if checked:
+        print("CHECKED")
+        for net, pin, name, role, _, detail, why in checked:
+            print("  %-20s pin %-4d %-22s %s" % (net, pin, name, detail))
+        print()
+
+    unknown = [r for r in rows if r[4] is None]
+    if unknown:
+        print("NO ROLE INFERRED  (%d nets -- name gave no hint, not checked)"
+              % len(unknown))
+        print("  " + ", ".join(sorted(r[0] for r in unknown)[:14]) +
+              (", ..." if len(unknown) > 14 else ""))
+        print()
+
+    print("%d flagged, %d checked, %d unchecked"
+          % (len(flagged), len(checked), len(unknown)))
+    sys.exit(1 if flagged else 0)
+
+if __name__ == "__main__":
+    main()

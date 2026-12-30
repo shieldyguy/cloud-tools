@@ -1,0 +1,108 @@
+#!/bin/bash
+# cloud/doctor — one screen: what of the hardware toolchain works on this cloud machine, and which network hosts answer
+#
+# Changes nothing. Reads $HW/env.sh (written by cloud/bootstrap.sh) when this shell has not.
+# Each row: ok / -- (missing) and what it found; the last block is the bootstrap's own step
+# table and the hosts. `bash ~/tools/cloud/bootstrap.sh` fixes what it can.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+HW=${HW:-/opt/hw}; [ -f "$HW/env.sh" ] || HW=$HOME/.hw
+# shellcheck disable=SC1091
+[ -n "${KICAD11_CLI:-}" ] || [ ! -f "$HW/env.sh" ] || . "$HW/env.sh"
+
+row() { printf '  %-22s %-3s %s\n' "$1" "$2" "$3"; }
+try() {  # LABEL CMD...: ok with the first line of its output, or -- with the last line of its error
+  local label=$1 out; shift
+  if out=$(timeout 60 "$@" 2>&1); then row "$label" ok "$(printf '%s\n' "$out" | grep -v '^\s*$' | head -1 | cut -c1-70)"
+  else row "$label" -- "$(printf '%s\n' "$out" | grep -v '^\s*$' | tail -1 | cut -c1-70)"; fi
+}
+need() { [ -n "$2" ] && [ -e "$2" ] && return 0; row "$1" -- "${3:-not installed}"; return 1; }
+
+echo "cloud doctor: $(hostname), $(id -un), $(nproc 2>/dev/null || echo ?) cores, HW=$HW"
+need "kicad-cli (Braid)" "${KICAD11_CLI:-}" "no KICAD11_CLI (~/kicad's install.sh: attach shieldyguy/kicad, run bootstrap)" &&
+  { try "kicad-cli (Braid)" sh -c "\"$KICAD11_CLI\" version | tail -1"
+    try "pcb route-field" sh -c "\"$KICAD11_CLI\" pcb --help | grep -q route-field && echo 'pcb route-field: yes'"; }
+need "kicad-python (kipy)" "${KIPY_PYTHON:-}" "no KIPY_PYTHON (the Braid build's kicad-python carries kipy)" &&
+  { try "kicad-python (kipy)" "$KIPY_PYTHON" -c "import platform, kipy.board; from kipy.kicad_api_version import KICAD_API_VERSION as v; print('Python', platform.python_version(), '+ kipy on', v[:12])"
+    try "pcbnew" "$KIPY_PYTHON" -I -c "
+try:
+    import pcbnew
+except ImportError:
+    print('none, by design: upstream removed SWIG; kipy (above) is the Python way in')
+else:
+    print('pcbnew', pcbnew.Version())"; }
+row "KICAD_CLI" "$([ -n "${KICAD_CLI:-}" ] && echo ok || echo --)" "${KICAD_CLI:-unset}$([ "${KICAD_CLI:-}" = "${KICAD11_CLI:-x}" ] && echo ' (the Braid build)') format ${HW_KICAD_FORMAT:-10}"
+if [ -n "${KICAD_PYTHON:-}" ]; then   # the optional KiCad 10 (bootstrap --kicad10): snap and panel
+  try "KiCad 10 (optional)" sh -c "\"$HW/bin/kicad-cli\" version | tail -1"
+  try "pcbnew (KiCad 10)" "$KICAD_PYTHON" -c "import pcbnew; print('pcbnew', pcbnew.Version(), 'for cleanup snap and pcb panel')"
+else
+  row "KiCad 10 (optional)" "  " "off: cleanup's snap and pcb panel need it (bootstrap --kicad10)"
+fi
+# No pipe here: try takes the first line itself, and a pipe would hand it head's
+# exit status instead of the tool's (a sch that dies on an import read as ok)
+try "sch --help" sh -c "[ -x \"$HOME/tools/bin/sch\" ] && \"$HOME/tools/bin/sch\" --help"
+try "pcb --help" sh -c "[ -x \"$HOME/tools/bin/pcb\" ] && \"$HOME/tools/bin/pcb\" --help"
+try "sim --help" sh -c "[ -x \"$HOME/tools/bin/sim\" ] && \"$HOME/tools/bin/sim\" --help"
+try "parts" sh -c "[ -x \"$HOME/tools/bin/parts\" ] && \"$HOME/tools/bin/parts\" --help"
+if [ -x "${LCSC_PART:-}" ] || command -v lcsc-part > /dev/null; then
+  try "lcsc-part" "${LCSC_PART:-lcsc-part}" --help
+else row "lcsc-part (optional)" "  " "not installed: this export files no parts"; fi
+try "part reader" "$HOME/tools/.venv/bin/python" -c "import lcsc2kicad.part, lcsc2kicad.writers.kicad as k; print('lcsc2kicad (the part record) from', k.__file__.rsplit('/packages/', 1)[0])"
+A=${ASTAR:-$(command -v astar || echo "$HOME/.local/bin/astar")}
+if [ -x "$A" ]; then try "astar (the router)" sh -c "\"$A\" route /no/such/scene.json /dev/null 2>&1 | grep -q 'cannot read' && echo \"$A\""
+else row "astar (the router)" -- "not installed: pcb astar has no router (shieldyguy/astar-router's ./install.sh, or bootstrap --only astar)"; fi
+P=$HOME/parts
+R=${PARTS_REPO:-$P}; IMP=$R/import.json     # import.json: a view of cloud-parts (bootstrap's library step)
+if [ -d "$P/parts" ]; then row "parts repo" ok "$(ls "$P/parts" | wc -l | tr -d ' ') parts"
+elif [ -f "$IMP" ]; then row "parts repo" "  " "no ~/parts: cloud-parts stands in (below)"
+else row "parts repo" -- "no ~/parts (put a parts library there, or cloud-parts at ~/cloud-parts; run bootstrap)"; fi
+L=${PARTS_LIB:-$P/kicad}
+WHICH="parts (PARTS)"; [ -f "$IMP" ] && WHICH="cloud-parts view (PARTS, cloud-parts $(sed -n 's/^ "commit": "\(.*\)",$/\1/p' "$IMP" | head -1))"
+if [ -f "$L/PARTS.kicad_sym" ]; then row "library" ok "$WHICH at $L: $(grep -c "$(printf '^\t(symbol "')" "$L/PARTS.kicad_sym" 2>/dev/null) symbols, $(ls "$L/PARTS.pretty" 2>/dev/null | wc -l | tr -d ' ') footprints"
+else row "library" -- "$WHICH: no PARTS.kicad_sym at $L"; fi
+# KiCad's own PARTS_LIB: the verbs pass theirs to kicad-cli, so a stale one shows only in KiCad's 3D view, every body gone (12/14)
+KG=$(HW_LIB_WANT="$L" python3 -c 'import os, sys; sys.path.insert(0, os.path.expanduser("~/tools/lib")); import parts_cache as p
+w = os.environ["HW_LIB_WANT"]; why = p.kicad_gs_lib_refusal(w); r = p.kicad_settings_root()
+print("--|" + why if why else "ok|" + ("every KiCad settings folder in %s names %s" % (r, w) if os.path.isdir(r) else "no KiCad settings folder at %s (KiCad never opened here)" % r))' 2>&1)
+row "KiCad PARTS_LIB" "${KG%%|*}" "${KG#*|}"
+if [ -f "$IMP" ]; then
+  n=$(grep -o '"linked": [0-9]*' "$IMP" | head -1 | grep -o '[0-9]*$'); t=$(grep -o '^ "parts": [0-9]*' "$IMP" | grep -o '[0-9]*$')
+  gone=$(find "$R/parts" -mindepth 2 -maxdepth 2 -name datasheet.pdf -xtype l 2>/dev/null | wc -l | tr -d ' ')
+  if [ "${n:-0}" -gt 0 ] && [ "$gone" -gt 0 ]; then row "datasheets" -- "$gone of $n links dangle: cloud-datasheets moved or gone (run bootstrap)"
+  elif [ "${n:-0}" -gt 0 ]; then row "datasheets" ok "$n of ${t:-?} parts linked, from ${CLOUD_DATASHEETS:-cloud-datasheets}"
+  else row "datasheets (optional)" "  " "none (put cloud-datasheets at ~/cloud-datasheets, run bootstrap)"; fi
+elif [ -d "$P/parts" ]; then row "datasheets" ok "$(find "$P/parts" -mindepth 2 -maxdepth 2 -name datasheet.pdf | wc -l | tr -d ' ') parts with datasheet.pdf in ~/parts"
+fi
+SP=""
+for d in "${CLOUD_SPICE:-}" "${CLOUD_PARTS:+$(dirname "$CLOUD_PARTS")/cloud-spice}" "$HOME/cloud-spice"; do
+  [ -n "$d" ] && [ -f "$d/index.csv" ] && { SP=$d; break; }
+done
+if [ -n "$SP" ]; then row "spice models" ok "$(($(wc -l < "$SP/index.csv") - 1)) parts at $SP (sim reads a model by part number)"
+else row "spice models (optional)" "  " "no cloud-spice (\$CLOUD_SPICE, cloud-spice beside the parts library, or ~/cloud-spice)"; fi
+# bootstrap writes its shims to $HW/bin, which a non-login shell's PATH does not carry
+for b in rsvg-convert identify sips; do
+  p=$(command -v "$b" 2>/dev/null)
+  [ -n "$p" ] || { [ -x "$HW/bin/$b" ] && p=$HW/bin/$b; }
+  if [ -n "$p" ]; then row "$b" ok "$p"
+  else row "$b" -- "not installed, and no shim in $HW/bin"; fi
+done
+# ngspice the way sim looks for it: $NGSPICE, PATH, then the tree bootstrap unpacked
+NGX=""
+for c in "${NGSPICE:-}" "$(command -v ngspice 2>/dev/null)" "$HW/bin/ngspice" "$HOME/tools/vendor/ngspice-install/bin/ngspice"; do
+  [ -n "$c" ] && [ -x "$c" ] && { NGX=$c; break; }
+done
+if [ -n "$NGX" ]; then
+  case "$NGX" in "$HW"/*|"$HOME/tools/vendor/ngspice-install"/*) NGW="the build the tools carry" ;; *) NGW="apt's" ;; esac
+  # --version opens with a line of stars; the version is on the line after it
+  row "ngspice" ok "$("$NGX" --version 2>/dev/null | sed -n 's/^\*\* \(ngspice-[0-9][0-9.]*\).*/\1/p' | head -1) at $NGX ($NGW)"
+else
+  row "ngspice" -- "none here (apt: ngspice, or bootstrap unpacks the build the tools carry); sim writes the deck and stops there"
+fi
+if [ -d "$HW/state" ]; then
+  echo "  bootstrap steps (last run, $(cat "$HW/state/total" 2>/dev/null || echo '?') s total):"
+  for s in repos clone apt venv fork astar kicad10 kipy geos ngspice library env; do
+    [ -f "$HW/state/$s" ] && awk -v s="$s" '{n=$1; t=$2; $1=$2=""; sub(/^ +/, ""); printf "    %-8s %-4s %4ss  %s\n", s, n, t, $0}' "$HW/state/$s"
+  done
+fi

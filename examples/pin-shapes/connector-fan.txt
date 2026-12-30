@@ -1,0 +1,22 @@
+title Pin exemplar: connector fan
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a connector's pins all leaving on straight horizontal runs,
+plan nearest pin nearest, the procedure for a chip applied to a connector.
+plan The anchor is a four-pin XH header carrying a chain port the way
+plan node-board's J2 does: 5 V, TX, RX, ground. The exemplar is a drawing,
+plan not a port: nothing here drives the lines.
+
+part J1 S4B-XH-A(LF)(SN) label=CHAIN kind=connector
+
+net +5V J1.1
+net TX  J1.2
+net RX  J1.3
+net GND J1.4
+
+power +5V GND
+
+block FAN J1
+
+flag TX out
+flag RX in

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcb"
+version = "0.1.0"
+description = "A KiCad board from a reviewed sheet: seeded, placed, routed, checked and made ready to order."
+requires-python = ">=3.10"
+dependencies = []
+
+# `pcb outline` reads STEP through gmsh (it bundles OpenCascade); `pcb envelope`
+# reads and writes STEP through it and joins shapes with shapely; `pcb heat`
+# solves its grid with numpy and scipy; the KiCad board goes through
+# lcsc2kicad.sx (stdlib, ~/tools/packages/lcsc2kicad); every other verb is stdlib.
+# rsvg-convert makes the PNGs, optional.
+[project.optional-dependencies]
+step = ["gmsh>=4.12"]
+envelope = ["gmsh>=4.12", "shapely>=2.0", "numpy"]
+heat = ["numpy", "scipy"]
+ci = ["gmsh>=4.12", "shapely>=2.0", "pytest>=7", "numpy", "scipy",
+      "lcsc2kicad"]
+
+[project.scripts]
+pcb = "pcb.cli:main"
+
+# lcsc2kicad is this repo's own package: uv takes it from the path; with pip,
+# `pip install -e ../packages/lcsc2kicad` first.
+[tool.uv.sources]
+lcsc2kicad = { path = "../packages/lcsc2kicad", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pcb*"]
+
+# a face measured on its own (tools/measure_face.py): silk reads its widths from here
+[tool.setuptools.package-data]
+pcb = ["faces/*.json"]

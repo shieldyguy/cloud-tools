@@ -1,0 +1,24 @@
+title Pin exemplar: hang to ground
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part standing vertical from the pin's row down to a ground
+plan symbol. The anchor is the LP5907 because it is small;
+plan the part is a 100k pull-down on EN, which holds the regulator off until
+plan something drives the pin. The exemplar is a drawing, not a supply: the
+plan LDO's caps are on the ldo-lp5907-3v3 block, not here.
+
+part U1 LP5907MFX-3.3/NOPB
+part R1 0603WAF1003T5E 100k
+
+net IN  U1.1
+net GND U1.2 R1.2
+net EN  U1.3 R1.1
+net OUT U1.5
+
+power GND
+
+block HANG U1 R1
+
+flag IN in
+flag OUT out
+flag EN in "held low by R1 until driven"

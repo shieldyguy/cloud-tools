@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+"""tools [name] — list every registered tool and what it does
+
+With a name, prints that tool's full help instead.
+
+Two sources, one job each. The manifest says what EXISTS: name and path,
+nothing else. Each tool's own docstring says what it DOES, so a description
+can never drift from the thing it describes.
+
+The rule for a docstring's first line, one rule with no exceptions:
+
+    <usage> — <description>
+
+Split on the dash. Left is usage, right is description. A tool whose first
+line has no dash is non-conforming and is reported as broken here rather
+than quietly papered over -- fix the tool, not this file.
+
+Shell scripts put the same line in a # comment block after the shebang.
+"""
+
+import ast
+import glob
+import os
+import sys
+
+MANIFEST = os.path.expanduser("~/tools/manifest")
+DASHES = (" — ", " -- ", " – ")
+
+def registered():
+    """[(name, path)] -- existence only. Descriptions live in the tools."""
+    if not os.path.exists(MANIFEST):
+        sys.exit("no manifest at %s" % MANIFEST)
+    entries = []
+    for line in open(MANIFEST):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("|")]
+        if len(parts) >= 2:
+            entries.append((parts[0], os.path.expanduser(parts[1])))
+    return entries
+
+def docstring(path):
+    """The tool's own docstring, python or shell.
+
+    Python: the LAST leading string expression -- the sh-exec polyglot shim
+    the stm32-* tools use is the first, and the real docstring follows it.
+    """
+    try:
+        source = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return None
+
+    try:
+        doc = None
+        for node in ast.parse(source).body:
+            if (isinstance(node, ast.Expr)
+                    and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)):
+                doc = node.value.value
+            else:
+                break
+        if doc:
+            return doc.strip()
+    except SyntaxError:
+        pass                                     # not python -- try shell
+
+    lines = source.splitlines()
+    if lines and lines[0].startswith("#!"):
+        lines = lines[1:]
+    block = []
+    for line in lines:
+        if line.startswith("#"):
+            block.append(line.lstrip("#").strip())
+        elif not line.strip() and not block:
+            continue
+        else:
+            break
+    return "\n".join(block).strip() or None
+
+def split_first_line(doc):
+    """(usage, description), or (line, None) when the tool doesn't conform."""
+    first = doc.splitlines()[0].strip()
+    for dash in DASHES:
+        if dash in first:
+            usage, description = first.split(dash, 1)
+            return usage.strip(), description.strip()
+    return first, None
+
+def main():
+    entries = registered()
+    args = sys.argv[1:]
+
+    if args:
+        wanted = args[0]
+        for name, path in entries:
+            if name != wanted:
+                continue
+            if not os.path.exists(path):
+                sys.exit("%s is registered but missing at %s" % (name, path))
+            doc = docstring(path)
+            print(doc if doc else "%s has no docstring." % name)
+            print()
+            print("  %s" % path)
+            return
+        sys.exit("no tool named %r -- run `tools` to see what exists" % wanted)
+
+    width = max(len(name) for name, _ in entries)
+    broken = []
+    for name, path in entries:
+        if not os.path.exists(path):
+            broken.append("%s (missing at %s)" % (name, path))
+            print("  %-*s  --" % (width, name))
+            continue
+        doc = docstring(path)
+        if not doc:
+            broken.append("%s (no docstring)" % name)
+            print("  %-*s  --" % (width, name))
+            continue
+        _, description = split_first_line(doc)
+        if description is None:
+            broken.append("%s (first docstring line has no ' — ')" % name)
+            print("  %-*s  --" % (width, name))
+        else:
+            print("  %-*s  %s" % (width, name, description))
+
+    print()
+    print("  `tools <name>` for full help.")
+    agents = sorted(glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agents", "*.md")))  # ~/.claude/agents links here
+    if agents:
+        print()
+        print("  Agents (the Agent tool, subagent_type NAME; each has every tool above):")
+        for f in agents:
+            head = open(f, encoding="utf-8", errors="replace").read().split("---")[1] if "---" in open(f, encoding="utf-8", errors="replace").read() else ""
+            name = desc = ""
+            for line in head.splitlines():
+                if line.startswith("name:"):
+                    name = line[5:].strip()
+                if line.startswith("description:"):
+                    desc = line[12:].strip()
+            if name:
+                print("  %-*s  %s" % (width, name, desc[:110]))
+    if broken:
+        print()
+        print("  NON-CONFORMING:")
+        for item in broken:
+            print("    %s" % item)
+
+if __name__ == "__main__":
+    main()

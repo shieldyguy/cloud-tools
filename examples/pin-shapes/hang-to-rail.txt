@@ -1,0 +1,23 @@
+title Pin exemplar: hang to rail
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part standing vertical from the pin's row up to a supply
+plan symbol. The anchor is the LP5907 because it is small;
+plan the part is a 10k pull-up on EN to the input rail, which holds the
+plan regulator on until something pulls the pin low. The exemplar is a
+plan drawing, not a supply: the LDO's caps are on the ldo-lp5907-3v3 block.
+
+part U1 LP5907MFX-3.3/NOPB
+part R1 0603WAF1002T5E 10k
+
+net +5V U1.1 R1.1
+net GND U1.2
+net EN  U1.3 R1.2
+net OUT U1.5
+
+power +5V GND
+
+block HANG U1 R1
+
+flag OUT out
+flag EN in "held high by R1 until pulled low"

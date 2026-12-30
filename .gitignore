@@ -1,0 +1,20 @@
+# What installing and running the tools leaves in this folder. Everything
+# else here is source: the code, the docs, examples/ and pcb/rules/.
+
+# the venv bin/setup-python makes, and the one cloud/bootstrap.sh links here
+.venv/
+
+# links cloud/bootstrap.sh and bin/setup-kicad make to what they installed
+vendor/kicad-install-linux
+vendor/ngspice-install
+
+# Python's own
+__pycache__/
+*.py[co]
+*.egg-info/
+.pytest_cache/
+
+# KiCad writes ~NAME.kicad_pro.lck while a project is open
+*.lck
+
+.DS_Store

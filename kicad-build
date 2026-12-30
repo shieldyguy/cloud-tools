@@ -1,0 +1,5 @@
+# The commit of the KiCad repo (the Braid build) these tools were last tested against. bin/setup-kicad
+# runs that repo's own install.sh with --commit <sha>: the release built from this commit, or the
+# newest release before it (install.sh says which). Change the sha to re-pin.
+repo shieldyguy/kicad
+sha 965491bbfa9a53a246211c322e98dfb05ca99c03

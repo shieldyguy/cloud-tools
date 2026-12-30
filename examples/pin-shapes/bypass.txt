@@ -1,0 +1,25 @@
+title Pin exemplar: bypass
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a cap from a supply to ground, declared on its pin, standing in
+plan its own column off that pin with the rail above and ground below. The anchor is the
+plan LP5907 because it is small; the part is the 1 uF at
+plan its input. The exemplar is a drawing, not a supply: the whole LDO with
+plan both caps is the ldo-lp5907-3v3 block.
+
+part U1 LP5907MFX-3.3/NOPB
+part C1 CL10A105KB8NNNC 1uF
+
+net +5V U1.1 C1.1
+net GND U1.2 C1.2
+net EN  U1.3
+net OUT U1.5
+
+power +5V GND
+
+block BYPASS U1 C1
+
+flag OUT out
+flag EN in
+
+bypass C1 U1.1

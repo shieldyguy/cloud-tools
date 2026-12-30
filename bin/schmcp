@@ -1,0 +1,47 @@
+#!/bin/sh
+# schmcp TOOL ['JSON'] — one tool of the sch MCP from a shell (sch, pcb, sch_look): its text printed, its pictures saved
+#
+# For an agent whose session has no MCP:
+#     schmcp sch '{"args": ["status", "/path/to/design"]}'
+# JSON is the tool's arguments, {} when left out. The tool runs as the MCP
+# server runs it (python -m sch.mcp_server --call), on this checkout's code,
+# in the folder schmcp is called from. Text prints; each picture is saved
+# under ./build/schmcp ($SCHMCP_OUT for another folder) and its path printed
+# as `image: PATH`.
+#
+# The program lives in a venv; which one depends on the machine. $TOOLS_VENV
+# wins, then this repo's own .venv.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+case "${1:-}" in
+  ""|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; [ -n "${1:-}" ]; exit $? ;;
+esac
+tool="$1"; args="${2:-{\}}"
+py=""
+for venv in "$TOOLS_VENV" "$here/.venv"; do
+  [ -n "$venv" ] && [ -x "$venv/bin/python" ] && { py="$venv/bin/python"; break; }
+done
+[ -n "$py" ] || { echo "schmcp: no venv has python -- run ~/tools/bin/setup-python, or set \$TOOLS_VENV" >&2; exit 127; }
+# this checkout's sch and pcb, as bin/sch runs them
+export PYTHONPATH="$here/sch:$here/pcb:$here/packages/lcsc2kicad${PYTHONPATH:+:$PYTHONPATH}"
+outdir="${SCHMCP_OUT:-$PWD/build/schmcp}"
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+printf '%s' "$args" | "$py" -m sch.mcp_server --call "$tool" "$tmp/r.json" || { echo "schmcp: the $tool call died" >&2; exit 1; }
+"$py" - "$tmp/r.json" "$outdir" "$tool" <<'PY'
+import base64, json, os, sys, time
+n = 0
+for kind, value in json.load(open(sys.argv[1])):
+    if kind == "text":
+        print(value)
+    else:
+        n += 1
+        os.makedirs(sys.argv[2], exist_ok=True)
+        path = f"{sys.argv[2]}/{sys.argv[3]}-{int(time.time())}-{n}.png"
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(value))
+        print("image:", path)
+PY

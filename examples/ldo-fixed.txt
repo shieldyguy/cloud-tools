@@ -1,0 +1,17 @@
+title A 3.3 V LDO from 5 V
+plan A fixed LDO between two ceramics, with its own enable pull-up: the plainest
+plan power block there is, and the one every other sheet leans on.
+part U1 AP2112K-3.3TRG1
+part C1 CL05A106MQ5NUNC 10uF
+part C2 CL05A106MQ5NUNC 10uF
+part R1 0603WAF1003T5E 100k
+net +5V   U1.1 C1.1 R1.1
+net EN    U1.3 R1.2
+net +3V3  U1.5 C2.1
+net GND   U1.2 C2.2 C1.2
+power +5V +3V3 GND
+bypass C1 U1.1
+near U1.5 C2.1          # the output cap at VOUT, the pin it holds up
+block LDO U1 C1 C2 R1
+flag +5V in "5 V in"
+flag +3V3 out "3.3 V, 600 mA"

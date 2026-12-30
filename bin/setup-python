@@ -1,0 +1,63 @@
+#!/bin/bash
+# setup-python [--check] — this machine's Python side of the tools, in one run: the venv at ~/tools/.venv with sch, pcb, sim and lcsc2kicad installed into it from their own folders
+#
+# Run it once on a machine after unpacking the tools, and again any time; every
+# step looks first and does only what is missing.
+#   venv    $TOOLS_VENV, else ~/tools/.venv: made when absent; the PyPI packages the tools
+#           import are added when missing
+#   install lcsc2kicad (tools/packages), sch, pcb and sim, editable, so an update is a copy
+#   check   prints where each one is imported from and fails if any still comes from somewhere else
+# --check does only the last step and changes nothing. Nothing here reaches the network except
+# pip/uv fetching the PyPI packages above; on a prepared image they are already there.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+set -uo pipefail
+TOOLS=$(cd "$(dirname "$0")/.." && pwd -P)
+PARTS=${PARTS_REPO:-$HOME/parts}
+V=${TOOLS_VENV:-$TOOLS/.venv}
+PKGS="pydantic click openpyxl pytest mcp"
+CHECK=0; [ "${1:-}" = "--check" ] && CHECK=1
+say() { printf '%-8s %s\n' "$1" "$2"; }
+
+check() {
+  [ -x "$V/bin/python" ] || { say check "no venv at $V"; return 1; }
+  # from /, so a folder named sch or pcb in the current directory is never what gets imported
+  (cd / && "$V/bin/python" - "$TOOLS" "$PARTS") <<'EOF'
+import importlib, os, sys
+tools, parts = (os.path.realpath(p) for p in sys.argv[1:3])
+want = {"lcsc2kicad": tools + "/packages/lcsc2kicad", "sch": tools + "/sch", "pcb": tools + "/pcb", "sim": tools + "/sim"}
+bad = 0
+for name, home in want.items():
+    try:
+        at = os.path.realpath(os.path.dirname(importlib.import_module(name).__file__))
+    except Exception as e:
+        print("check    %-15s NOT IMPORTABLE (%s)" % (name, e)); bad = 1; continue
+    ok = at.startswith(home + "/")
+    bad |= not ok
+    print("check    %-15s %s  %s" % (name, "ok " if ok else "OLD", at))
+sys.exit(bad)
+EOF
+}
+
+if [ $CHECK = 1 ]; then check; exit $?; fi
+
+# venv
+if [ ! -x "$V/bin/python" ]; then
+  say venv "making $V"
+  python3 -m venv "$V" || { say venv "python3 -m venv failed"; exit 1; }
+fi
+pipi() { if command -v uv > /dev/null; then uv pip install -q --python "$V/bin/python" "$@"; else "$V/bin/python" -m pip install -q "$@"; fi; }
+miss=""
+for p in $PKGS; do "$V/bin/python" -c "import ${p/python-/}" 2>/dev/null || miss="$miss $p"; done
+if [ -n "$miss" ]; then say venv "adding$miss"; pipi $miss || { say venv "pip failed"; exit 1; }; fi
+say venv "$V ($("$V/bin/python" -V 2>&1))"
+
+# install
+pipi --no-deps -e "$TOOLS/packages/lcsc2kicad" -e "$TOOLS/sch" -e "$TOOLS/pcb" -e "$TOOLS/sim" \
+  || { say install "pip failed"; exit 1; }
+say install "lcsc2kicad, sch, pcb, sim (editable)"
+
+check || { say check "something still comes from an old place: see the OLD rows above"; exit 1; }
+say done "sch, pcb, sim and parts run from $V"

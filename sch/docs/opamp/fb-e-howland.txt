@@ -1,0 +1,29 @@
+title Op amp feedback E, Howland current source
+plan Feedback to both inputs: R14 from the output back to the inverting
+plan input as usual, and R16 from the output back to the NON-inverting one.
+plan `unit_pair` picks the pin alone on its side as the output, and the
+plan rule reads one network on a unit, so the positive branch matches as
+plan though it were the inverting one. This is where the rule stops.
+part U1A MCP6004T-I/SL
+part U1B MCP6004T-I/SL
+part R13 0603WAF1002T5E 10k
+part R14 0603WAF1002T5E 10k
+part R15 0603WAF1002T5E 10k
+part R16 0603WAF1002T5E 10k
+part R17 0603WAF1002T5E 10k
+part R18 0603WAF1002T5E 10k
+part C9 0603B104K101NT 100n
+part C10 0603B104K101NT 100n
+
+net VIN   R13.1 R15.1
+net SUM   R13.2 R14.1 U1B.VIN-
+net POS   R15.2 R16.1 U1B.VIN+
+net OUT   U1B.VOUT R14.2 R16.2
+net VDIV  R17.2 R18.1 C9.1 U1A.VIN+
+net VREF  U1A.VOUT U1A.VIN-
+net +3V3  R17.1 C10.1 U1A.VDD
+net GND   R18.2 C9.2 C10.2 U1A.VSS
+
+power +3V3 GND
+flag VIN in
+flag OUT out

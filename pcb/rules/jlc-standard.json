@@ -1,0 +1,49 @@
+{
+ "name": "jlc-standard",
+ "about": "JLCPCB standard process, 2 or 4 layers, 1 oz outer, the house floors: trace and space 0.127 mm (5 mil), via 0.6 / hole 0.3 (24 / 12 mil), copper to edge 0.3. Tracks are drawn at the class's 7 mil (0.1778); the router narrows a net that needs it to these floors and no further (~/tools/pcb/docs/routing.md). Solder mask expansion 0.05.",
+ "rules": {
+  "min_clearance": 0.127,
+  "min_track_width": 0.127,
+  "min_connection": 0.127,
+  "min_via_diameter": 0.6,
+  "min_via_annular_width": 0.125,
+  "min_through_hole_diameter": 0.3,
+  "min_hole_clearance": 0.127,
+  "min_hole_to_hole": 0.2,
+  "min_copper_edge_clearance": 0.3,
+  "min_resolved_spokes": 1,
+  "min_silk_clearance": 0.0,
+  "solder_mask_to_copper_clearance": 0.0
+ },
+ "why": {
+  "min_clearance": "JLC standard 5 mil",
+  "min_track_width": "JLC standard 5 mil; a 0.4 mm QFN escape needs it",
+  "min_via_diameter": "0.6 / 0.3, JLC's smallest via at the base price: a 0.45 / 0.2 via costs +$56 on 5 boards",
+  "min_through_hole_diameter": "0.3, JLC's base-price drill; 0.2 forces plugged vias and a 4-wire test.",
+  "min_hole_clearance": "5 mil, as the copper floor",
+  "min_copper_edge_clearance": "JLC asks 0.2 from a routed edge; 0.3 leaves room for the router's wander",
+  "default_class": "drawn at 7 / 7 mil (0.1778 / 0.1778 mm) with 0.6 / 0.3 mm (24 / 12 mil) vias; local pad-escape narrowing only down to 5 mil",
+  "pad_to_mask_clearance": "0.05 mm mask expansion (an import carried 0.1016)",
+  "default_class_via": "0.6 / 0.3 mm (24 / 12 mil): JLC's smallest base-price via on both 2- and 4-layer boards (zero surcharge; below 0.3 mm drill JLC forces plugged vias and 4-wire test, +$56 on 5 boards, microj-body)."
+ },
+ "rule_severities": {
+  "silk_overlap": "ignore",
+  "silk_over_copper": "ignore",
+  "silk_edge_clearance": "ignore",
+  "text_height": "ignore",
+  "text_thickness": "ignore",
+  "mirrored_text_on_front_layer": "ignore",
+  "nonmirrored_text_on_back_layer": "ignore"
+ },
+ "default_class": {
+  "clearance": 0.1778,
+  "track_width": 0.1778,
+  "via_diameter": 0.6,
+  "via_drill": 0.3,
+  "diff_pair_gap": 0.1778,
+  "diff_pair_width": 0.1778,
+  "diff_pair_via_gap": 0.1778
+ },
+ "solder_mask_min_width": 0.1,
+ "pad_to_mask_clearance": 0.05
+}

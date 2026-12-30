@@ -1,0 +1,30 @@
+title Pin exemplar: one above, two below
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a divider. A series part above the node, two parts hanging
+plan below it to ground, the cap parallel with the lower leg off to the
+plan right and level with it, grounds aligned, the two resistors in one
+plan column. The anchor is the LP5907 because it is small;
+plan the parts divide OUT by two into an ADC pin, with 100 nF across the
+plan lower leg. The exemplar is a drawing, not a supply: the LDO's caps are
+plan on the ldo-lp5907-3v3 block.
+
+part U1 LP5907MFX-3.3/NOPB
+part R1 0603WAF1002T5E 10k
+part R2 0603WAF1002T5E 10k
+part C1 CC0603KRX7R9BB104 100nF
+
+net IN    U1.1
+net GND   U1.2 R2.2 C1.2
+net EN    U1.3
+net OUT   U1.5 R1.1
+net SENSE R1.2 R2.1 C1.1
+
+power GND
+
+block DIVIDER U1 R1 R2 C1
+
+flag IN in
+flag OUT out
+flag EN in
+flag SENSE out "OUT over two, into an ADC"

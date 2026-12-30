@@ -1,0 +1,27 @@
+title Pin exemplar: series then hang
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part lying along the pin's row, a second standing down from
+plan its far end to ground -- the LED template. The anchor is the LP5907
+plan because it is small; the parts are a 10k and a red
+plan LED on OUT, the power-on light of led-kt0603r-3v3 hung on the
+plan regulator's own pin. The exemplar is a drawing, not a supply: the LDO's
+plan caps are on the ldo-lp5907-3v3 block.
+
+part U1 LP5907MFX-3.3/NOPB
+part R1 0603WAF1002T5E 10k
+part D1 KT-0603R label=RUN
+
+net IN    U1.1
+net GND   U1.2 D1.2
+net EN    U1.3
+net OUT   U1.5 R1.1
+net LED_A R1.2 D1.1
+
+power GND
+
+block SERIES U1 R1 D1
+
+flag IN in
+flag OUT out
+flag EN in

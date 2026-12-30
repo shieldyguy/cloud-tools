@@ -1,0 +1,13 @@
+title Op amp feedback A, unity follower
+plan The smallest feedback case there is. The feedback is a bare wire from
+plan VOUT back to VIN-, so the only question on the sheet is which way that
+plan wire goes around the part. Nothing else competes for the space.
+part U1 MCP6001T-I/OT
+part C1 0603B104K101NT 100n
+net IN   U1.VIN+
+net OUT  U1.VOUT U1.VIN-
+net VCC  U1.VDD C1.1
+net GND  U1.VSS C1.2
+power VCC GND
+flag IN in
+flag OUT out

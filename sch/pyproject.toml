@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sch"
+version = "0.1.0"
+description = "Draw a schematic from a circuit file: place, route, render, write KiCad."
+requires-python = ">=3.10"
+# openpyxl writes the BOM; rsvg-convert (brew librsvg / apt librsvg2-bin) makes
+# the PNG tiles and the PDF. Both are optional at run time: without them the
+# build says so and writes the rest.
+dependencies = ["openpyxl>=3.1"]
+
+# The part record (part.json's models), the KiCad library writer and the
+# s-expressions come from this repo (packages/lcsc2kicad), with no
+# parts repo behind them: the parts filer (`parts get`) is not part of
+# this export. lcsc2kicad is an extra, not a
+# dependency, so `pip install -e .` into the venv that already holds it
+# editable leaves that venv alone; CI installs `.[ci]` into an empty one.
+[project.optional-dependencies]
+# the MCP server (sch/mcp_server.py) speaks through the mcp package; Claude Code's
+# environment has it, a bare venv does not
+mcp = ["mcp>=1.2"]
+ci = [
+    "mcp>=1.2",
+    "lcsc2kicad",
+    "pydantic>=2.0",
+    "pytest>=7",
+]
+# filing a new part needs packages this export does not carry
+
+[project.scripts]
+sch = "sch.cli:main"
+
+# lcsc2kicad is this repo's own package: uv takes it from the path; with pip,
+# `pip install -e ../packages/lcsc2kicad` first.
+[tool.uv.sources]
+lcsc2kicad = { path = "../packages/lcsc2kicad", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sch*"]

@@ -1,0 +1,30 @@
+title Pin exemplar: bridge
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part across two adjacent pins of one chip. On a one-grid
+plan pitch no two-terminal part meets both pins straight, so it lies flat
+plan past everything else on its side with one wire looping to the far end.
+plan It is either ugly vertical or ugly horizontal, and ugly goes far
+plan out. The anchor is the TMC2209 because its charge-pump cap across
+plan CPO and CPI is the bridge on the canonical stepper sheet; the part
+plan is that 22 nF. The exemplar is a drawing, not a
+plan driver: the pins beside the pair leave as flags so the bridge is seen
+plan going past them, the buses stand, and the other pins are left open on
+plan purpose. stepper-driver is the block.
+
+part U1 TMC2209-LA-T label=TMC2209
+part C5 CC0603KRX7R0BB223 22nF
+
+net OB2      U1.1
+net ENN      U1.2
+net GND      U1.3 U1.18 U1.29
+net CPO      U1.4 C5.1
+net CPI      U1.5 C5.2
+net VCP      U1.6
+net SPREAD   U1.7
+net +3V3     U1.15
+net +24V     U1.22 U1.28
+
+power +24V +3V3 GND
+
+block BRIDGE U1 C5

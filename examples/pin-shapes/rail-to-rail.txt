@@ -1,0 +1,23 @@
+title Pin exemplar: rail to rail
+
+plan One rule of sch/docs/pin-blocks.md drawn alone, so it can be seen and
+plan pulled: a part lying flat between two supply symbols, both standing
+plan up. The anchor is a two-pin XH header bringing in VBUS; the part is
+plan the B5819W that drops it to the +5V rail, the shape usb-c-esd-5v and
+plan node-board both draw. VBUS is the higher of the two and the ranking
+plan cannot see that, so the face line says which end is which.
+
+part J1 S2B-XH-A(LF)(SN) label=POWER kind=connector
+part D1 B5819W
+
+net VBUS J1.1 D1.2
+net GND  J1.2
+net +5V  D1.1
+
+power VBUS +5V GND
+
+block RAIL J1 D1
+
+flag +5V out "VBUS less a Schottky drop"
+
+face D1.2 left

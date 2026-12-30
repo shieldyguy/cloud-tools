@@ -1,0 +1,27 @@
+title A 3.3 V buck from 12 V
+plan A synchronous buck: the bootstrap cap across SW and BST, the inductor on
+plan the switch node, the output caps on the rail the block makes, and the
+plan feedback divider back to FB.
+part U1 AP63203WU-7
+part L1 SDFL2012S100KTF 10uH
+part C1 CL05A106MQ5NUNC 10uF
+part C2 CL05A106MQ5NUNC 10uF
+part C3 CL05A105KA5NQNC 1uF
+part R1 0603WAF1002T5E 10kΩ
+part R2 0603WAF4701T5E 4.7kΩ
+net VIN   U1.3 U1.2 C1.1
+net SW    U1.5 L1.1 C3.1
+net BST   U1.6 C3.2
+net +3V3  L1.2 C2.1 R1.1
+net FB    U1.1 R1.2 R2.1
+net GND   U1.4 C1.2 C2.2 R2.2
+power VIN +3V3 GND
+bypass C1 U1.3
+near U1.5 L1.1 C3.1     # the switch node short: the inductor, then the bootstrap cap's SW end
+near U1.6 C3.2          # the bootstrap cap's other end at BST
+near L1.2 C2.1 R1.1     # the output cap at the inductor, the divider's top off the same point
+near U1.1 R1.2 R2.1     # the feedback node: the divider's own junction at FB, away from SW
+tap U1.1 R1.2           # FB sensed at the divider by one run, nothing else on the pin
+block BUCK U1 L1 C1 C2 C3 R1 R2
+flag VIN in "9 to 16 V"
+flag +3V3 out "3.3 V, 2 A"

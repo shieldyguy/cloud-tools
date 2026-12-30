@@ -1,0 +1,31 @@
+title Op amp feedback D, three input summer
+plan Three inputs against one feedback part: n = max(|I|,|F|) = 3, so the
+plan rule has to make rows the feedback does not occupy. Row 0 carries R7
+plan and the feedback R10; rows 1 and 2 carry R8 and R9 with nothing
+plan spanning to the output column.
+part U1A MCP6004T-I/SL
+part U1B MCP6004T-I/SL
+part R7 0603WAF1002T5E 10k
+part R8 0603WAF1002T5E 10k
+part R9 0603WAF1002T5E 10k
+part R10 0603WAF1002T5E 10k
+part R11 0603WAF1002T5E 10k
+part R12 0603WAF1002T5E 10k
+part C7 0603B104K101NT 100n
+part C8 0603B104K101NT 100n
+
+net IN1   R7.1
+net IN2   R8.1
+net IN3   R9.1
+net SUM   R7.2 R8.2 R9.2 R10.1 U1B.VIN-
+net OUT   U1B.VOUT R10.2
+net VDIV  R11.2 R12.1 C7.1 U1A.VIN+
+net VREF  U1A.VOUT U1A.VIN- U1B.VIN+
+net +3V3  R11.1 C8.1 U1A.VDD
+net GND   R12.2 C7.2 C8.2 U1A.VSS
+
+power +3V3 GND
+flag IN1 in
+flag IN2 in
+flag IN3 in
+flag OUT out

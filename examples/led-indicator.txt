@@ -1,0 +1,12 @@
+title A power indicator
+plan One resistor and one LED hanging in a column from the rail to ground: the
+plan plainest series chain on any sheet.
+part R1 0603WAF1001T5E 1kΩ
+part D1 FC-1608G1-520
+net +3V3  R1.1
+net LED_A R1.2 D1.2
+net GND   D1.1
+power +3V3 GND
+draw R1 D1 series-hang
+block IND R1 D1
+flag +3V3 in

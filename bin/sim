@@ -1,0 +1,15 @@
+#!/bin/sh
+# sim DESIGN [--bench FILE] [--deck] [--open] | init DESIGN | help-bench | cable FILE — a circuit file through ngspice against its bench (shim; help in sim/sim/cli.py)
+#
+# The program lives in a venv; which one depends on the machine. $TOOLS_VENV
+# wins, then this repo's own .venv.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+for venv in "$TOOLS_VENV" "$here/.venv"; do
+  [ -n "$venv" ] && [ -x "$venv/bin/sim" ] && exec "$venv/bin/sim" "$@"
+done
+echo "sim: no venv has it -- run ~/tools/bin/setup-python, or set $TOOLS_VENV" >&2
+exit 127

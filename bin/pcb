@@ -1,0 +1,19 @@
+#!/bin/sh
+# pcb VERB BOARD.kicad_pcb ... — a reviewed schematic to a placed board with its power laid, and every question about the board (what is near, does a via fit, what blocks a run)
+#
+# `pcb --help` is one line per verb, grouped by the question it answers
+# (start, ask, place, copper before, the route, copper after, look and
+# sign, order). `pcb VERB --help` is a verb's manual.
+#
+# The program lives in a venv; which one depends on the machine. $TOOLS_VENV
+# wins, then this repo's own .venv.
+
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+for venv in "$TOOLS_VENV" "$here/.venv"; do
+  [ -n "$venv" ] && [ -x "$venv/bin/pcb" ] && exec "$venv/bin/pcb" "$@"
+done
+echo "pcb: no venv has it -- run ~/tools/bin/setup-python, or set $TOOLS_VENV" >&2
+exit 127

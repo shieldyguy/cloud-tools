@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lcsc2kicad"
+version = "0.1.0"
+description = "Write KiCad library files (symbol, footprint, 3D model) from a filed part.json."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "click>=8.0",
+    # the part record (lcsc2kicad.part) is pydantic models; the parts repo's
+    # filer is not needed to read or write a part.json
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+lcsc2kicad = "lcsc2kicad.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["lcsc2kicad*"]

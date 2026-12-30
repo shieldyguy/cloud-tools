@@ -1,0 +1,32 @@
+title An ATmega328 core with a crystal
+plan A 32-pin MCU: a decoupler on each supply pair, the reset pull-up, and the
+plan crystal with its two load caps across the oscillator pins.
+part U1 ATMEGA328P-AU
+part Y1 Q13FC13500004 kind=passive
+part C1 0603B104K101NT 100nF
+part C2 0603B104K101NT 100nF
+part C3 0603B104K101NT 100nF
+part C4 0402CG220J500NT 22pF
+part C5 0402CG220J500NT 22pF
+part R1 0603WAF1002T5E 10kΩ
+part L1 BLM18PG121SN1D 120R
+net +3V3   U1.4 U1.6 C1.1 C2.1 R1.1 L1.1
+net AVCC   U1.18 C3.1 L1.2
+net GND    U1.3 U1.5 U1.21 C1.2 C2.2 C3.2 C4.2 C5.2
+net RESET  U1.29 R1.2
+net XTAL1  U1.7 Y1.1 C4.1
+net XTAL2  U1.8 Y1.2 C5.1
+net SDA    U1.27
+net SCL    U1.28
+net TX     U1.31
+net RX     U1.30
+power +3V3 AVCC GND
+bypass C1 U1.4
+bypass C2 U1.6
+bypass C3 U1.18
+block MCU U1 Y1 C1 C2 C3 C4 C5 R1 L1
+flag RESET inout
+flag SDA inout
+flag SCL inout
+flag TX out
+flag RX in

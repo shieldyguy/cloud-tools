@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Chris McDowell
+"""netlist-resolve <netlist> [--out DIR] [--net NAME] — join a netlist to the parts cache
+
+    netlist-resolve <netlist>            write one JSON bundle per net + coverage
+    netlist-resolve <netlist> --out DIR  write them somewhere else
+    netlist-resolve <netlist> --net NAME print one net's bundle, write nothing
+
+Does no checking and renders no verdict. It parses the netlist, looks every
+pin up in the parts cache (`parts`), resolves symbolic limits like VS+0.3
+against the rail that part's supply pin actually sits on, and counts what it
+could not resolve.
+
+A bundle is every pin on one net with, for each, what an output SWINGS TO and
+what an input SURVIVES. Those two facts on one net are the whole of a
+connection check -- and a net has no seam, which is why the unit is the net.
+
+Rails come from net names (+12V -> 12.0, GND -> 0.0) unless a `rails.txt`
+beside the netlist overrides them:
+
+    +12V   12.0
+    +3.3V  3.3
+
+Every inference is printed. A silent gap is the failure mode this exists to
+prevent, so a missing part is loud.
+
+The cache is the parts repo's part folders (~/parts/parts; $PARTS_REPO moves the
+repo); $TOOLS_PARTS overrides the part folders alone.
+"""
+
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+import parts_cache                                          # noqa: E402
+import stm32db                                              # noqa: E402
+from netlist import parse_netlist, is_power, rail_voltage    # noqa: E402
+
+# Same designator convention `parts` uses, for the same reason.
+ACTIVE_PREFIXES = ("U", "IC", "Q", "D", "VR", "K")
+PASSIVE_PREFIXES = ("R", "C", "L", "RN", "FB")
+
+def prefix_of(designator):
+    m = re.match(r"^([A-Za-z]+)", designator.strip())
+    return m.group(1).upper() if m else ""
+
+def is_active(designator):
+    return prefix_of(designator) in ACTIVE_PREFIXES
+
+# ---------------------------------------------------------------- rails
+
+def load_rails(netlist_path, nets):
+    """net -> (volts, why). rails.txt beside the netlist wins over the name."""
+    rails, notes = {}, []
+    for name in nets:
+        volts, why = rail_voltage(name)
+        if volts is not None:
+            rails[name] = (volts, "inferred: " + why)
+
+    override = os.path.join(os.path.dirname(os.path.abspath(netlist_path)),
+                            "rails.txt")
+    if os.path.isfile(override):
+        for line in open(override, encoding="utf-8", errors="replace"):
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            name, value = parts[0], parts[1]
+            try:
+                rails[name] = (float(value), "rails.txt")
+            except ValueError:
+                notes.append("rails.txt: %r is not a number" % value)
+        notes.append("rails.txt read from %s" % override)
+    return rails, notes
+
+# ---------------------------------------------------------------- resolving
+
+class Board(object):
+    """Everything needed to answer 'what is on this pin', and nothing more."""
+
+    def __init__(self, netlist_path):
+        self.components, self.nets = parse_netlist(netlist_path)
+        self.rails, self.rail_notes = load_rails(netlist_path, self.nets)
+
+        self.pin_net = {}
+        for net, connections in self.nets.items():
+            for designator, pin in connections:
+                self.pin_net[(designator, pin)] = net
+
+        self.cache = {}          # part number -> loaded pins.md, or None
+        for part in set(self.components.values()):
+            if not part.strip():
+                continue
+            path = parts_cache.cached(part)
+            self.cache[part] = (parts_cache.load(path)
+                                if os.path.isfile(os.path.join(path, "pins.md"))
+                                else None)
+
+        self.mcu_pins = {}       # part number -> {position: (name, type, sigs)}
+        for part in self.cache:
+            if part.strip().upper().startswith("STM32"):
+                found = stm32db.lookup(part)
+                if found:
+                    self.mcu_pins[part] = found
+
+    def rail_of(self, net):
+        return self.rails.get(net, (None, None))[0]
+
+    def symbol_resolver(self, designator, part):
+        """resolve(SYMBOL) -> volts, via that part's own supply pin and net.
+
+        U5 pin 8 is VS+0.3; U5's supply pin is 2; pin 2 is on +3.3V;
+        therefore 3.6. The chain is per-component, so two INA381s on
+        different rails resolve differently -- which is the point.
+        """
+        entry = self.cache.get(part)
+        supplies = dict(entry["supplies"]) if entry else {}
+        # A symbol that is a pin's own name ('V-', 'VCC-') resolves through
+        # that pin: TI's limits name both rails and pins.md declares only the
+        # positive one as the supply pin.
+        for row in (entry["rows"] if entry else []):
+            name = row["name"].strip().upper()
+            if name and len(row["pins"]) == 1 and name not in supplies:
+                supplies[name] = row["pins"][0]
+
+        def resolve(symbol):
+            pin = supplies.get(symbol)
+            if pin is None:
+                return None
+            net = self.pin_net.get((designator, pin))
+            if net is None:
+                return None
+            return self.rail_of(net)
+
+        return resolve
+
+    def supply_net_of(self, designator, part):
+        """The net feeding this part's first declared supply pin, if any."""
+        entry = self.cache.get(part)
+        if not entry or not entry["supplies"]:
+            return None
+        pin = sorted(entry["supplies"].values())[0]
+        return self.pin_net.get((designator, pin))
+
+    def pin_entry(self, designator, pin):
+        """One pin's dict for a bundle, and whether it resolved."""
+        part = self.components.get(designator, "").strip()
+        entry = {"ref": designator, "pin": pin, "part": part or None}
+
+        cached = self.cache.get(part)
+        mcu = self.mcu_pins.get(part, {})
+        if pin in mcu:
+            entry["name"] = mcu[pin][0]
+            signals = mcu[pin][2]
+            if signals:
+                entry["signals"] = signals
+
+        if cached is None:
+            if prefix_of(designator) in PASSIVE_PREFIXES:
+                entry["type"] = "passive"
+                entry["type_source"] = "designator prefix %s" % prefix_of(designator)
+                return entry, True
+            entry["type"] = None
+            entry["why_unresolved"] = "no cache entry for %s" % (part or "?")
+            return entry, False
+
+        row = parts_cache.row_for(cached, pin)
+        if row is None:
+            entry["type"] = None
+            entry["why_unresolved"] = ("pin %d not in %s pins.md"
+                                       % (pin, cached["part"]))
+            return entry, False
+
+        if row["name"] and "name" not in entry:
+            entry["name"] = row["name"]
+        entry["type"] = row["type"]
+        entry["dir"] = row["dir"]
+        if row["notes"]:
+            entry["notes"] = row["notes"]
+        entry["source"] = "%s %s" % (cached["revision"], row["source"]) \
+            if cached["revision"] else row["source"]
+
+        supply_net = self.supply_net_of(designator, part)
+        if supply_net:
+            entry["supply_net"] = supply_net
+
+        if row["limit"]:
+            field = "swing" if row["dir"] == "out" else "limit"
+            entry[field + "_symbolic"] = row["limit"]
+            bounds, missing = parts_cache.resolve_limit(
+                row["limit"], self.symbol_resolver(designator, part))
+            if bounds is not None:
+                entry[field + "_resolved"] = bounds
+            if missing:
+                entry["unresolved_symbols"] = missing
+        return entry, True
+
+    def bundle(self, net):
+        volts, why = self.rails.get(net, (None, None))
+        out = {"net": net,
+               "rail": volts is not None or is_power(net),
+               "pins": [], "unresolved": []}
+        if volts is not None:
+            out["volts"] = volts
+            out["rail_source"] = why
+        for designator, pin in self.nets[net]:
+            entry, ok = self.pin_entry(designator, pin)
+            out["pins"].append(entry)
+            if not ok:
+                out["unresolved"].append(
+                    {"ref": designator, "pin": pin,
+                     "part": self.components.get(designator, "") or None,
+                     "active": is_active(designator),
+                     "why": entry.get("why_unresolved", "")})
+        return out
+
+# ---------------------------------------------------------------- report
+
+def safe_name(net):
+    return re.sub(r"[^A-Za-z0-9_.+-]", "_", net) or "net"
+
+def coverage(board, bundles):
+    parts_used = {}
+    for designator, part in board.components.items():
+        if part.strip():
+            parts_used.setdefault(part.strip(), []).append(designator)
+    active_parts = {p for p, ds in parts_used.items()
+                    if any(is_active(d) for d in ds)}
+    cached_active = {p for p in active_parts if board.cache.get(p)}
+    missing_active = sorted(active_parts - cached_active)
+
+    pins = sum(len(b["pins"]) for b in bundles)
+    unresolved = sum(len(b["unresolved"]) for b in bundles)
+    rails = [b for b in bundles if b["rail"]]
+    unknown_rails = sorted(b["net"] for b in rails if "volts" not in b)
+
+    return {
+        "nets": len(bundles),
+        "rail_nets": len(rails),
+        "signal_nets": len(bundles) - len(rails),
+        "rails": {b["net"]: b["volts"] for b in rails if "volts" in b},
+        "rails_unknown_voltage": unknown_rails,
+        "parts_total": len(parts_used),
+        "parts_active": len(active_parts),
+        "parts_cached": len(cached_active),
+        "parts_missing": missing_active,
+        "pins": pins,
+        "pins_resolved": pins - unresolved,
+        "pins_unresolved": unresolved,
+        "rail_notes": board.rail_notes,
+    }
+
+def print_coverage(cov, out_dir):
+    print("nets     %4d   rails %d   signal %d"
+          % (cov["nets"], cov["rail_nets"], cov["signal_nets"]))
+    print("parts    %4d   active %d   cached %d   missing %d%s"
+          % (cov["parts_total"], cov["parts_active"], cov["parts_cached"],
+             len(cov["parts_missing"]),
+             ("   (%s)" % ", ".join(cov["parts_missing"][:6]))
+             if cov["parts_missing"] else ""))
+    if len(cov["parts_missing"]) > 6:
+        print("         %s" % ", ".join(cov["parts_missing"][6:]))
+    print("pins     %4d   resolved %d   unresolved %d"
+          % (cov["pins"], cov["pins_resolved"], cov["pins_unresolved"]))
+    print()
+
+    print("RAILS")
+    for net, volts in sorted(cov["rails"].items()):
+        print("  %-16s %g V" % (net, volts))
+    for net in cov["rails_unknown_voltage"]:
+        print("  %-16s ?      named like a supply, voltage not inferable"
+              % net)
+    for note in cov["rail_notes"]:
+        print("  %s" % note)
+    print()
+
+    if cov["parts_missing"]:
+        print("NO CACHE ENTRY  (their pins are in the bundles, unresolved)")
+        for part in cov["parts_missing"]:
+            print("  %s" % part)
+        print()
+
+    if out_dir:
+        print("wrote %d bundles to %s" % (cov["nets"], out_dir))
+
+def main():
+    args = sys.argv[1:]
+    if not args or any(a in ("-h", "--help") for a in args):
+        print(__doc__.strip())
+        return 0
+
+    positional = [a for a in args if not a.startswith("-")]
+    netlist_path = positional[0] if positional else None
+    if not netlist_path or not os.path.exists(netlist_path):
+        sys.exit("no such file: %s" % netlist_path)
+
+    def option(flag):
+        return args[args.index(flag) + 1] if flag in args and \
+            args.index(flag) + 1 < len(args) else None
+
+    board = Board(netlist_path)
+    if not board.nets:
+        sys.exit("no nets found -- is this a Protel-format netlist?")
+
+    one = option("--net")
+    if one:
+        if one not in board.nets:
+            near = sorted(n for n in board.nets if one.lower() in n.lower())
+            print("no net named %r" % one)
+            if near:
+                print("did you mean: %s" % ", ".join(near[:8]))
+            return 1
+        print(json.dumps(board.bundle(one), indent=2))
+        return 0
+
+    out_dir = option("--out") or os.path.join(
+        os.path.dirname(os.path.abspath(netlist_path)), "board-review")
+    nets_dir = os.path.join(out_dir, "nets")
+    os.makedirs(nets_dir, exist_ok=True)
+
+    bundles = []
+    for net in sorted(board.nets):
+        bundle = board.bundle(net)
+        bundles.append(bundle)
+        with open(os.path.join(nets_dir, safe_name(net) + ".json"), "w") as fh:
+            json.dump(bundle, fh, indent=2)
+
+    cov = coverage(board, bundles)
+    with open(os.path.join(out_dir, "coverage.json"), "w") as fh:
+        json.dump(cov, fh, indent=2)
+
+    sections = os.path.join(os.path.dirname(os.path.abspath(netlist_path)),
+                            "sections.txt")
+    if os.path.isfile(sections):
+        print("sections.txt found at %s" % sections)
+        print()
+
+    print_coverage(cov, out_dir)
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sim"
+version = "0.1.0"
+description = "Simulate a circuit file with ngspice and check its requirements as ranges."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+ci = ["pytest>=7"]
+
+[project.scripts]
+sim = "sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sim*"]

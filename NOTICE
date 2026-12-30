@@ -1,0 +1,47 @@
+tools: sch, pcb, sim and friends
+Copyright 2026 Chris McDowell
+
+Source code is licensed under Apache-2.0 (LICENSE); documentation, pictures and data under CC0-1.0 (LICENSE-NONCODE). REUSE.toml and each file's SPDX header say which is which.
+---------------------------------------- (apply-license.sh)
+
+NOTICE
+
+This collection's own license is in LICENSE. A few files here sit at the edge
+of GPL-licensed software. They are kept in place (the code that calls them finds
+them by path) and listed here so a reader can treat them separately. None is
+imported by sch, pcb or sim themselves: each runs as its own process, in KiCad's
+own Python or a separate environment, or only on an optional extra. The rest of
+the tools install, import and pass their tests without any of them.
+
+Files that import KiCad's `pcbnew` module (KiCad: GPL-3.0-or-later). Each is a
+script run by KiCad's own Python interpreter as a separate process, the fallback
+when KiCad's IPC API (kipy) is absent:
+
+  pcb/pcb/kicad_py/islands_pcbnew.py
+  pcb/pcb/kicad_py/refill_pcbnew.py
+  pcb/pcb/panel_kikit.py            (also imports KiKit, MIT; run as a separate process by pcb/pcb/panel.py)
+
+A file that imports gmsh in-process (gmsh: GPL-2.0-or-later, with linking
+exceptions); reached only through the optional `step` extra of pcb, by `pcb outline`
+on a STEP file:
+
+  pcb/pcb/step.py                   (the `import gmsh` is inside the function that reads STEP)
+
+Programs called as separate processes, never linked: KiCad's kicad-cli
+(GPL-3.0-or-later), ngspice (BSD-3-Clause AND LGPL-2.0-or-later), rsvg-convert
+from librsvg (LGPL-2.1-or-later).
+
+One of those programs is carried here as a binary: vendor/ngspice holds ngspice
+42 built for Linux x86_64 and aarch64, so a machine that can reach nothing else
+can still simulate. sim runs it as a separate process and links nothing from it.
+Most of ngspice is under the Modified BSD license; the part of it this build
+carries under another is src/frontend/numparam (LGPL v2 or newer). Its own
+licensing statement is vendor/ngspice/LICENSE.txt, both texts are in
+LICENSES/, and THIRD-PARTY.md names the source tarball, its checksum and the
+script that builds the binary from it again.
+
+If the chosen license for this collection is not GPL-compatible in the
+direction that matters, the three pcbnew scripts and step.py can be offered
+under the GPL on their own; nothing else depends on them at import time.
+
+THIRD-PARTY.md lists every dependency with its license.

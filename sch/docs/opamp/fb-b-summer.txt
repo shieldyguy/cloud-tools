@@ -1,0 +1,32 @@
+title Op amp feedback B, band limited two input summer
+plan The one-row case. U1B is the summer:
+plan two inputs and a resistive feedback with a cap across it, so
+plan n = max(|I|,|F|) = 2 rows. R3 resistive belongs on row 0 and C1
+plan reactive above it, the two inputs arrive at the summing node from the
+plan left on those same two rows, and the onward output leaves the output
+plan vertical on the top row. U1A is the VREF buffer, carries the package's
+plan rails, and is the follower case drawn beside it.
+part U1A MCP6004T-I/SL
+part U1B MCP6004T-I/SL
+part R1 0603WAF1002T5E 10k
+part R2 0603WAF1002T5E 10k
+part R3 0603WAF1002T5E 10k
+part C1 0603B104K101NT 100n
+part R4 0603WAF1002T5E 10k
+part R5 0603WAF1002T5E 10k
+part C2 0603B104K101NT 100n
+part C3 0603B104K101NT 100n
+
+net IN1   R1.1
+net IN2   R2.1
+net SUM   R1.2 R2.2 R3.1 C1.1 U1B.VIN-
+net OUT   U1B.VOUT R3.2 C1.2
+net VDIV  R4.2 R5.1 C2.1 U1A.VIN+
+net VREF  U1A.VOUT U1A.VIN- U1B.VIN+
+net +3V3  R4.1 C3.1 U1A.VDD
+net GND   R5.2 C2.2 C3.2 U1A.VSS
+
+power +3V3 GND
+flag IN1 in
+flag IN2 in
+flag OUT out

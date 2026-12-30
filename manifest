@@ -1,0 +1,22 @@
+# The tools.  One line per tool:  name | path
+#
+# This file says what EXISTS, and nothing else. What each tool DOES lives in
+# that tool's own docstring, so a description can never drift from the thing
+# it describes -- run `tools` to see them joined up.
+#
+# A tool that isn't listed here is invisible, so adding the line is the whole
+# act of registration. Meant to be readable with your eyes: if everything else
+# is broken, cat this file and you still know what you have and where it is.
+
+netlist-check | ~/tools/bin/netlist-check
+netlist-resolve | ~/tools/bin/netlist-resolve
+parts         | ~/tools/bin/parts
+tools         | ~/tools/bin/tools
+sch           | ~/tools/bin/sch
+schmcp        | ~/tools/bin/schmcp
+pcb           | ~/tools/bin/pcb
+sim           | ~/tools/bin/sim
+setup-kicad   | ~/tools/bin/setup-kicad
+setup-python  | ~/tools/bin/setup-python
+cloud-bootstrap | ~/tools/cloud/bootstrap.sh
+cloud-doctor  | ~/tools/cloud/doctor

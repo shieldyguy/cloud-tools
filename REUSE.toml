@@ -1,0 +1,51 @@
+version = 1
+
+# Source files (.py, .sh, scripts) carry their own SPDX header: Apache-2.0.
+# Packaging files are code too.
+[[annotations]]
+path = ["**/*.toml", "**/*.lock", "LICENSE", "NOTICE"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Chris McDowell"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Everything else (docs, pictures, the pin and rule data, samples, test fixtures): CC0-1.0.
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Chris McDowell"
+SPDX-License-Identifier = "CC0-1.0"
+
+# license-paths.tsv: vendor/kicad-footprints/**
+[[annotations]]
+path = "vendor/kicad-footprints/**"
+precedence = "override"
+SPDX-FileCopyrightText = "the KiCad library contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0 WITH KiCad-libraries-exception"
+
+# license-paths.tsv: vendor/ngspice/**
+[[annotations]]
+path = "vendor/ngspice/**"
+precedence = "override"
+SPDX-FileCopyrightText = "the ngspice team and the Regents of the University of California"
+SPDX-License-Identifier = "BSD-3-Clause AND LGPL-2.0-or-later"
+
+# license-paths.tsv: sch/tests/fixtures/cloud-parts/kicad/**
+[[annotations]]
+path = "sch/tests/fixtures/cloud-parts/kicad/**"
+precedence = "override"
+SPDX-FileCopyrightText = "the KiCad library contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0 WITH KiCad-libraries-exception"
+
+# license-paths.tsv: sch/tests/fixtures/cloud-parts/**
+[[annotations]]
+path = "sch/tests/fixtures/cloud-parts/**"
+precedence = "override"
+SPDX-FileCopyrightText = "the cloud-parts contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+# license-paths.tsv: packages/lcsc2kicad/**
+[[annotations]]
+path = "packages/lcsc2kicad/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Chris McDowell"
+SPDX-License-Identifier = "Apache-2.0"

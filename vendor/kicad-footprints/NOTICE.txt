@@ -1,0 +1,18 @@
+Stock KiCad footprints pcb places by name from PARTS.pretty
+
+    Fiducial.pretty/Fiducial_1mm_Mask2mm.kicad_mod      pcb fiducial (pcb/pcb/fiducial.py)
+    MountingHole.pretty/MountingHole_*_M{2,2.5,3,4}     pcb outline --holes / --ears (pcb/pcb/kicad.py)
+
+pcb looks for these in the parts library's PARTS.pretty first, then in a KiCad
+install's own footprint library; the Braid build ships none. The private
+parts repo carries none either, so a parts library written by
+`parts library import` (sch/sch/cloud_parts.py) copies these five into its
+PARTS.pretty, unchanged.
+
+Source: KiCad's official footprint library (gitlab.com/kicad/libraries/
+kicad-footprints), as installed with KiCad 10.0.6 for macOS
+(KiCad.app/Contents/SharedSupport/footprints), copied 2026-11-14 unmodified.
+
+Licence: Creative Commons CC-BY-SA 4.0 with the KiCad libraries exception
+(the share-alike terms do not reach a design, or the files made from it, that
+uses these footprints). Full text: https://www.kicad.org/libraries/license/
