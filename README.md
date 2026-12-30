@@ -88,6 +88,35 @@ shims run.
 Optional: KiCad's `kicad-cli` on PATH (ERC, DRC, plots), `ngspice` (sim),
 `rsvg-convert` (PNGs).
 
+### On a Mac (Apple silicon)
+
+`cloud/bootstrap.sh` is for Linux. On a Mac the same five pieces go in by
+hand, from this folder, in this order:
+
+    bin/setup-python
+    bin/setup-kicad
+    . vendor/kicad-install-linux/kicad-gs/env.sh
+    git clone https://github.com/shieldyguy/astar-router ~/astar-router && ~/astar-router/install.sh
+    git clone https://github.com/shieldyguy/cloud-parts ~/cloud-parts
+    bin/parts library import ~/cloud-parts --into ~/cloud-view
+    export PARTS_REPO=~/cloud-view PARTS_LIB=~/cloud-view/kicad SCH_NO_FETCH=1
+    brew install ngspice librsvg
+
+| step | what it does | it worked when |
+| --- | --- | --- |
+| `bin/setup-python` | makes `.venv` here with `sch`, `pcb`, `sim` and `lcsc2kicad`; the `bin/` shims run in it | `bin/sch --help` and `bin/pcb --help` print their verbs |
+| `bin/setup-kicad` | clones `github.com/shieldyguy/kicad` to `~/kicad` (a small sparse clone) and runs its `install.sh` with the commit in `kicad-build`: the prebuilt macOS arm64 release, 99 MB, unpacked into `vendor/kicad-install-linux/kicad-gs` here (`KiCad Braid.app`, `kicad-cli`, `kicad-python` with kipy; the folder's name is the same on a Mac). Nothing is compiled, and no GitHub login is needed. It ends with its own check table. Its `next:` line names `vendor/kicad-install-linux/env.sh`, the Linux place; on a Mac the file is the one in the next row | `kicad-cli version` says `10.99.0` after the `env.sh` line |
+| `. vendor/kicad-install-linux/kicad-gs/env.sh` | puts that KiCad first for this shell; put the line, with the full path, in `~/.zshrc` to keep it. `sch` and `pcb` find the build in that folder without it | `which kicad-cli` is under `vendor/kicad-install-linux/kicad-gs` |
+| astar's `install.sh` | builds the router with cargo (about a minute; `brew install rust` gives cargo) and copies it to `~/.local/bin/astar`; without cargo it takes a release binary with `gh` | it ends with its own self-check; `pcb` finds `$ASTAR`, then `astar` on PATH, then `~/.local/bin/astar` |
+| `parts library import` | builds the library the tools read, 12,066 parts, from the cloud-parts checkout | `bin/parts find opamp` lists parts |
+| the `export` line | names that library to every tool; put it in `~/.zshrc` to keep it | `bin/sch build examples/NAME.txt --for kicad` draws a sheet |
+| `brew install` | ngspice for `sim`, `rsvg-convert` for PNG pictures | `bin/sim --help`; a `pcb look` writes a PNG |
+
+Stock KiCad 10 does not stand in for the Braid build: the tools drive it
+through its own Python interface (kipy from this build), and a sheet it saves
+is a newer file version than KiCad 10 opens. An Intel Mac has no prebuilt
+release; `install.sh --source` in the KiCad clone builds it (an hour or more).
+
 `sim` needs ngspice. `cloud/bootstrap.sh` installs apt's where apt answers, and
 where it does not it unpacks the build in `vendor/ngspice/` (ngspice 42, the
 version Ubuntu 24.04 carries, for Linux x86_64 and aarch64) under `$HW`, writes a
@@ -110,12 +139,12 @@ and says so; every other form (`--rect`, `--fit`, `--grow`, `--ears`,
 when the image is built: `pip`/`uv` want the Python packages above, and
 `cloud/bootstrap.sh` and `bin/setup-kicad` want KiCad, astar and
 the parts library on a bare Linux machine. They are image-build scripts;
-nothing a design job runs ever opens a connection. `shieldyguy/kicad` (the
-Braid build) and `shieldyguy/cloud-datasheets` (the parts library's PDFs) are
-private, so a clone of them succeeds only where someone has access; the
-installer takes each from the folder it finds instead.
-`shieldyguy/cloud-parts` (the parts library), `shieldyguy/astar-router` and
-`gitlab.com/kicad/code/kicad-python` are the three it can clone.
+nothing a design job runs ever opens a connection. `shieldyguy/cloud-datasheets` (the parts library's PDFs) is
+private, so a clone of it succeeds only where someone has access; the
+installer takes it from the folder it finds instead.
+`shieldyguy/kicad` (the Braid build), `shieldyguy/cloud-parts` (the parts
+library), `shieldyguy/astar-router` and `gitlab.com/kicad/code/kicad-python`
+are the four it can clone.
 
 ### Building the image with no network
 

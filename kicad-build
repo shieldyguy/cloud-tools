@@ -2,4 +2,4 @@
 # runs that repo's own install.sh with --commit <sha>: the release built from this commit, or the
 # newest release before it (install.sh says which). Change the sha to re-pin.
 repo shieldyguy/kicad
-sha 965491bbfa9a53a246211c322e98dfb05ca99c03
+sha 1d92ded78326c9f61295097fb591c39951c3f7e8
